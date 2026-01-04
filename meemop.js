@@ -94,7 +94,7 @@ class Meemop {
      * @param {boolean} recordOnly - If true, record movements but don't animate (for deferred animation)
      */
     takeTurn(currentTurn = 1, recordOnly = false) {
-        if (this.isDead) return;
+        if (this.isDead || this.isDying) return;
         
         // Store recordOnly flag for this turn (used by movement functions)
         this._recordOnly = recordOnly;
@@ -474,12 +474,46 @@ class Meemop {
      * @param {number} currentTurn - Current turn number when dying
      */
     die(currentCycle, currentTurn) {
-        this.isDead = true;
-        // Clear occupancy
+        // Start death animation instead of immediately marking as dead
+        this.isDying = true;
+        this.deathAnimProgress = 0;
+        // Clear occupancy immediately (so other mee-mops can move here)
         clearOccupied(this.x, this.y);
-        // Leave meat behind (if not at home)
+        // Leave meat behind (if not at home) - but mark it as pending until animation completes
         if (!this.isHome) {
             placeMeat(this.x, this.y, currentCycle, currentTurn);
+        }
+    }
+    
+    /**
+     * Update death animation
+     * Returns true if animation is complete
+     */
+    updateDeathAnimation() {
+        if (!this.isDying) return false;
+        
+        this.deathAnimProgress++;
+        
+        // When animation completes, mark as dead
+        if (this.deathAnimProgress >= this.deathAnimDuration) {
+            this.isDead = true;
+            this.isDying = false;
+            return true;
+        }
+        return false;
+    }
+    
+    /**
+     * Update birth animation
+     */
+    updateBirthAnimation() {
+        if (!this.isBeingBorn) return;
+        
+        this.birthAnimProgress++;
+        
+        // When animation completes, mark as fully born
+        if (this.birthAnimProgress >= this.birthAnimDuration) {
+            this.isBeingBorn = false;
         }
     }
     
@@ -548,82 +582,124 @@ class Meemop {
      * Draw this mee-mop
      */
     draw() {
-        if (this.isDead) return;
-        
-        // Update animation
+        // Update animations
         this.updateAnimation();
+        this.updateBirthAnimation();
+        let deathComplete = this.updateDeathAnimation();
+        
+        // Don't draw if fully dead (after death animation completes)
+        if (this.isDead && !this.isDying) return;
         
         // Use display position for rendering
         let screenX = this.displayX * CELL_SIZE + CELL_SIZE / 2;
         let screenY = this.displayY * CELL_SIZE + CELL_SIZE / 2;
         
-        // Bobbing animation
-        let bob = sin(frameCount * 0.1 + this.bobOffset) * 2;
+        // Calculate death animation effects
+        let deathAlpha = 255;
+        let deathScale = 1.0;
+        let deathRotation = 0;
+        if (this.isDying) {
+            let t = this.deathAnimProgress / this.deathAnimDuration;
+            deathAlpha = 255 * (1 - t); // Fade out
+            deathScale = 1 - t * 0.5; // Shrink to 50%
+            deathRotation = t * PI; // Rotate 180 degrees
+        }
+        
+        // Calculate birth animation effects
+        let birthAlpha = 255;
+        let birthScale = 1.0;
+        if (this.isBeingBorn) {
+            let t = this.birthAnimProgress / this.birthAnimDuration;
+            birthAlpha = 255 * t; // Fade in
+            birthScale = 0.3 + t * 0.7; // Grow from 30% to 100%
+        }
+        
+        // Apply combined effects
+        let finalAlpha = min(deathAlpha, birthAlpha);
+        let finalScale = deathScale * birthScale;
+        
+        // Bobbing animation (only if not dying)
+        let bob = 0;
+        if (!this.isDying) {
+            bob = sin(frameCount * 0.1 + this.bobOffset) * 2;
+        }
         screenY += bob;
         
-        // Body
-        fill(this.color);
+        // Apply transformations
+        push();
+        translate(screenX, screenY);
+        rotate(deathRotation);
+        scale(finalScale);
+        
+        // Body with alpha
+        colorMode(RGB, 255);
+        fill(red(this.color), green(this.color), blue(this.color), finalAlpha);
         noStroke();
-        ellipse(screenX, screenY, CELL_SIZE * 0.7, CELL_SIZE * 0.6);
+        ellipse(0, 0, CELL_SIZE * 0.7, CELL_SIZE * 0.6);
         
-        // Eyes
-        fill(255);
-        let eyeY = screenY - 2;
-        ellipse(screenX - 4, eyeY, 8, 8);
-        ellipse(screenX + 4, eyeY, 8, 8);
-        
-        // Pupils (look towards movement direction or food)
-        fill(30);
-        let pupilOffsetX = 0;
-        let pupilOffsetY = 0;
-        
-        if (this.isReturning) {
-            pupilOffsetX = (this.homeX - this.x) > 0 ? 1 : -1;
-            pupilOffsetY = (this.homeY - this.y) > 0 ? 1 : -1;
-        }
-        
-        ellipse(screenX - 4 + pupilOffsetX, eyeY + pupilOffsetY, 4, 4);
-        ellipse(screenX + 4 + pupilOffsetX, eyeY + pupilOffsetY, 4, 4);
-        
-        // Happy or worried expression
-        if (this.food >= FOOD_NEEDED || this.isHome) {
-            // Happy smile
-            noFill();
-            stroke(80);
-            strokeWeight(1.5);
-            arc(screenX, screenY + 3, 8, 6, 0, PI);
-        } else {
-            // Worried
-            noFill();
-            stroke(80);
-            strokeWeight(1.5);
-            arc(screenX, screenY + 6, 6, 4, PI, TWO_PI);
-        }
-        
-        // Food indicator (small dots)
-        // Green dots for food up to FOOD_NEEDED, yellow dots for extra food
-        if (this.food > 0) {
-            noStroke();
-            let dotCount = min(this.food, 3); // Show up to 3 dots
-            let baseFood = min(this.food, FOOD_NEEDED); // Green dots for base food
-            let extraFood = max(0, this.food - FOOD_NEEDED); // Yellow dots for extra
+        // Eyes (only if not dying or if early in death animation)
+        if (!this.isDying || this.deathAnimProgress < this.deathAnimDuration * 0.5) {
+            fill(255, 255, 255, finalAlpha);
+            let eyeY = -2;
+            ellipse(-4, eyeY, 8, 8);
+            ellipse(4, eyeY, 8, 8);
             
-            // Draw green dots first (for FOOD_NEEDED)
-            fill(COLOR_FOOD);
-            for (let i = 0; i < min(baseFood, dotCount); i++) {
-                ellipse(screenX - 6 + i * 6, screenY + CELL_SIZE * 0.35, 5, 5);
+            // Pupils (look towards movement direction or food)
+            fill(30, 30, 30, finalAlpha);
+            let pupilOffsetX = 0;
+            let pupilOffsetY = 0;
+            
+            if (this.isReturning) {
+                pupilOffsetX = (this.homeX - this.x) > 0 ? 1 : -1;
+                pupilOffsetY = (this.homeY - this.y) > 0 ? 1 : -1;
             }
             
-            // Draw yellow dots on top for extra food
-            if (extraFood > 0) {
-                fill(255, 255, 0); // Yellow
-                let startIndex = baseFood;
-                let extraDotCount = min(extraFood, dotCount - baseFood);
-                for (let i = 0; i < extraDotCount; i++) {
-                    ellipse(screenX - 6 + (startIndex + i) * 6, screenY + CELL_SIZE * 0.35, 5, 5);
+            ellipse(-4 + pupilOffsetX, eyeY + pupilOffsetY, 4, 4);
+            ellipse(4 + pupilOffsetX, eyeY + pupilOffsetY, 4, 4);
+            
+            // Happy or worried expression
+            if (this.food >= FOOD_NEEDED || this.isHome) {
+                // Happy smile
+                noFill();
+                stroke(80, 80, 80, finalAlpha);
+                strokeWeight(1.5);
+                arc(0, 3, 8, 6, 0, PI);
+            } else {
+                // Worried
+                noFill();
+                stroke(80, 80, 80, finalAlpha);
+                strokeWeight(1.5);
+                arc(0, 6, 6, 4, PI, TWO_PI);
+            }
+            
+            // Food indicator (small dots)
+            // Green dots for food up to FOOD_NEEDED, yellow dots for extra food
+            if (this.food > 0) {
+                noStroke();
+                let dotCount = min(this.food, 3); // Show up to 3 dots
+                let baseFood = min(this.food, FOOD_NEEDED); // Green dots for base food
+                let extraFood = max(0, this.food - FOOD_NEEDED); // Yellow dots for extra
+                
+                // Draw green dots first (for FOOD_NEEDED)
+                colorMode(RGB, 255);
+                fill(red(COLOR_FOOD), green(COLOR_FOOD), blue(COLOR_FOOD), finalAlpha);
+                for (let i = 0; i < min(baseFood, dotCount); i++) {
+                    ellipse(-6 + i * 6, CELL_SIZE * 0.35, 5, 5);
+                }
+                
+                // Draw yellow dots on top for extra food
+                if (extraFood > 0) {
+                    fill(255, 255, 0, finalAlpha); // Yellow
+                    let startIndex = baseFood;
+                    let extraDotCount = min(extraFood, dotCount - baseFood);
+                    for (let i = 0; i < extraDotCount; i++) {
+                        ellipse(-6 + (startIndex + i) * 6, CELL_SIZE * 0.35, 5, 5);
+                    }
                 }
             }
         }
+        
+        pop();
     }
 }
 

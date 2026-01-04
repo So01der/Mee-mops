@@ -1,7 +1,7 @@
 // grid.js - Manages the game grid, tiles, burrows, and food
 
 // Grid configuration
-let GRID_SIZE = 20;        // 20x20 grid (configurable)
+let GRID_SIZE = 16;        // 16x16 grid (configurable)
 const CELL_SIZE = 28;        // Each cell is 28 pixels
 let CANVAS_SIZE = GRID_SIZE * CELL_SIZE;
 
