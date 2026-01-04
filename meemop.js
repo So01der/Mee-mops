@@ -226,40 +226,54 @@ class Meemop {
             return offspring;
         }
         
-        // If not enough food, die
-        if (this.food < FOOD_NEEDED) {
-            this.die();
-            return offspring;
-        }
+        // Determine reproduction based on TOTAL food (before survival consumption)
+        // This allows mee-mops with exactly 1 food to reproduce
+        let shouldReproduce = false;
+        let numOffspring = 0;
         
-        // Consume food for survival
-        this.food -= FOOD_NEEDED;
-        
-        // Check for reproduction based on remaining food
-        if (this.food >= 1) {
-            let shouldReproduce = false;
-            let numOffspring = 0;
-            
-            if (this.food === 1) {
-                // 1 food: 25% chance of reproducing
-                if (random() < 0.25) {
-                    shouldReproduce = true;
-                    numOffspring = 1;
-                }
-            } else if (this.food === 2) {
-                // 2 food: 100% chance, 1 offspring
+        if (this.food === 1) {
+            // 1 food total: 25% chance of reproducing
+            if (Math.random() < 0.25) {
                 shouldReproduce = true;
                 numOffspring = 1;
-            } else if (this.food === 3) {
-                // 3 food: 100% chance, 2 offspring
-                shouldReproduce = true;
-                numOffspring = 2;
-            } else {
-                // 4+ food: 100% chance, 3 offspring (max)
-                shouldReproduce = true;
-                numOffspring = 3;
+            }
+        } else if (this.food === 2) {
+            // 2 food total: 100% chance, 1 offspring
+            shouldReproduce = true;
+            numOffspring = 1;
+        } else if (this.food === 3) {
+            // 3 food total: 100% chance, 2 offspring
+            shouldReproduce = true;
+            numOffspring = 2;
+        } else if (this.food >= 4) {
+            // 4+ food total: 100% chance, 3 offspring (max)
+            shouldReproduce = true;
+            numOffspring = 3;
+        }
+        
+        // If reproducing with only 1 food, they use that food for reproduction
+        // Otherwise, they need FOOD_NEEDED for survival
+        if (this.food === 1 && shouldReproduce) {
+            // Special case: 1 food used for reproduction, survival is waived
+            // Create offspring
+            for (let i = 0; i < numOffspring; i++) {
+                let child = new Meemop(this.homeX, this.homeY, this.homeX, this.homeY, {
+                    ...this.traits  // Copy traits (for now)
+                });
+                offspring.push(child);
+            }
+            this.food = 0;  // All food used for reproduction
+        } else {
+            // Normal case: need FOOD_NEEDED for survival
+            if (this.food < FOOD_NEEDED) {
+                this.die();
+                return offspring;
             }
             
+            // Consume food for survival
+            this.food -= FOOD_NEEDED;
+            
+            // Handle reproduction
             if (shouldReproduce) {
                 // Create offspring
                 for (let i = 0; i < numOffspring; i++) {
