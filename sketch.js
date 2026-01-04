@@ -132,7 +132,7 @@ function stepTurn() {
             
             // Make sure index is valid and mee-mop is alive
             if (meemopIndex >= 0 && meemopIndex < meemops.length && meemops[meemopIndex] && !meemops[meemopIndex].isDead) {
-                meemops[meemopIndex].takeTurn();
+                meemops[meemopIndex].takeTurn(currentTurn);
             }
             
             lastProcessedIndex = index;

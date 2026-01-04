@@ -61,8 +61,9 @@ class Meemop {
     
     /**
      * Take a turn - move and interact with the world
+     * @param {number} currentTurn - Current turn number in the cycle (1-5)
      */
-    takeTurn() {
+    takeTurn(currentTurn = 1) {
         if (this.isDead) return;
         
         // If at home and have enough food, stay home
@@ -89,7 +90,9 @@ class Meemop {
         }
         
         // Check for food at current position
-        this.checkForFood();
+        // On turns 1 and 2, also gather extra food within movement range
+        const gatherExtraFood = (currentTurn === 1 || currentTurn === 2);
+        this.checkForFood(gatherExtraFood);
         
         // Check if arrived home
         if (this.x === this.homeX && this.y === this.homeY) {
@@ -132,17 +135,22 @@ class Meemop {
     }
     
     /**
-     * Find the nearest food item
+     * Find the nearest food item (within 5 spaces)
      */
     findNearestFood() {
         let nearest = null;
         let nearestDist = Infinity;
+        const MAX_DETECTION_RANGE = 5; // Only detect food up to 5 spaces away
         
         for (let food of foodPositions) {
             // Skip meat if not carnivore (for future)
             if (food.isMeat && !this.traits.carnivore) continue;
             
             let d = abs(food.x - this.x) + abs(food.y - this.y); // Manhattan distance
+            
+            // Only consider food within detection range
+            if (d > MAX_DETECTION_RANGE) continue;
+            
             if (d < nearestDist) {
                 nearestDist = d;
                 nearest = food;
@@ -274,8 +282,10 @@ class Meemop {
     
     /**
      * Check if there's food at current position and eat it
+     * @param {boolean} gatherExtraFood - If true, also collect food within movement range (2 spaces)
      */
-    checkForFood() {
+    checkForFood(gatherExtraFood = false) {
+        // Always check current position first
         let tile = getTile(this.x, this.y);
         
         if (tile === TILE_FOOD) {
@@ -284,6 +294,40 @@ class Meemop {
         } else if (tile === TILE_MEAT && this.traits.carnivore) {
             this.food++;
             removeFood(this.x, this.y);
+        }
+        
+        // On turns 1 and 2, gather extra food within movement range (2 spaces)
+        if (gatherExtraFood) {
+            const MOVEMENT_RANGE = 2; // Mee-mops move 2 steps per turn
+            
+            // Check all tiles within movement range
+            for (let dx = -MOVEMENT_RANGE; dx <= MOVEMENT_RANGE; dx++) {
+                for (let dy = -MOVEMENT_RANGE; dy <= MOVEMENT_RANGE; dy++) {
+                    // Skip current position (already checked)
+                    if (dx === 0 && dy === 0) continue;
+                    
+                    // Calculate Manhattan distance
+                    let manhattanDist = abs(dx) + abs(dy);
+                    if (manhattanDist > MOVEMENT_RANGE) continue;
+                    
+                    let checkX = this.x + dx;
+                    let checkY = this.y + dy;
+                    
+                    // Check if position is valid
+                    if (!isValidPosition(checkX, checkY)) continue;
+                    
+                    let checkTile = getTile(checkX, checkY);
+                    
+                    // Collect food if found
+                    if (checkTile === TILE_FOOD) {
+                        this.food++;
+                        removeFood(checkX, checkY);
+                    } else if (checkTile === TILE_MEAT && this.traits.carnivore) {
+                        this.food++;
+                        removeFood(checkX, checkY);
+                    }
+                }
+            }
         }
     }
     
