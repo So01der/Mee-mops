@@ -1,9 +1,9 @@
 // grid.js - Manages the game grid, tiles, burrows, and food
 
 // Grid configuration
-const GRID_SIZE = 20;        // 20x20 grid
+let GRID_SIZE = 20;        // 20x20 grid (configurable)
 const CELL_SIZE = 28;        // Each cell is 28 pixels
-const CANVAS_SIZE = GRID_SIZE * CELL_SIZE;
+let CANVAS_SIZE = GRID_SIZE * CELL_SIZE;
 
 // Tile types
 const TILE_EMPTY = 0;
@@ -29,8 +29,9 @@ let foodPositions = [];
 
 /**
  * Initialize the grid with empty tiles and burrows on edges
+ * @param {number} initialFood - Amount of food to spawn initially (optional)
  */
-function initGrid() {
+function initGrid(initialFood = 20) {
     grid = [];
     burrows = [];
     foodPositions = [];
@@ -57,7 +58,7 @@ function initGrid() {
     }
     
     // Spawn initial food
-    spawnFood(15);
+    spawnFood(initialFood);
 }
 
 /**

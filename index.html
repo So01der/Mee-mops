@@ -44,6 +44,32 @@
                     <button id="btn-cycle" onclick="completeCycle()">Complete Cycle</button>
                     <button id="btn-play" onclick="togglePlay()">Play</button>
                     <button id="btn-reset" onclick="resetSimulation()">Reset</button>
+                    <button id="btn-settings" onclick="toggleSettings()">Settings</button>
+                </div>
+            </div>
+            
+            <!-- Settings Panel -->
+            <div id="settings-panel" class="settings-panel" style="display: none;">
+                <h2>Settings</h2>
+                <div class="setting-group">
+                    <label for="setting-grid-size">
+                        <span class="setting-label">Grid Size</span>
+                        <span class="setting-description">Size of the simulation grid (10-50)</span>
+                    </label>
+                    <div class="setting-input-group">
+                        <input type="number" id="setting-grid-size" min="10" max="50" value="20">
+                        <button onclick="updateGridSize()" class="setting-apply-btn">Apply</button>
+                    </div>
+                </div>
+                <div class="setting-group">
+                    <label for="setting-food-per-cycle">
+                        <span class="setting-label">Food Per Cycle</span>
+                        <span class="setting-description">Base amount of food spawned each cycle (1-50)</span>
+                    </label>
+                    <div class="setting-input-group">
+                        <input type="number" id="setting-food-per-cycle" min="1" max="50" value="20" 
+                               onchange="updateFoodPerCycle()">
+                    </div>
                 </div>
             </div>
         </main>

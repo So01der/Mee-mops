@@ -7,10 +7,17 @@ const TURNS_PER_CYCLE = 5;
 let isPlaying = false;
 let playSpeed = 500;  // Milliseconds between turns when playing
 
+// Settings
+let FOOD_PER_CYCLE = 20;  // Base food spawned per cycle (configurable)
+let FOOD_RANDOM_RANGE = 5;  // Random variation added to food spawn
+
 /**
  * p5.js setup - runs once at start
  */
 function setup() {
+    // Update canvas size based on current grid size
+    CANVAS_SIZE = GRID_SIZE * CELL_SIZE;
+    
     // Create canvas and attach to container
     let canvas = createCanvas(CANVAS_SIZE, CANVAS_SIZE);
     canvas.parent('canvas-container');
@@ -34,8 +41,8 @@ function initSimulation() {
     currentTurn = 1;
     isPlaying = false;
     
-    // Initialize grid with burrows and food
-    initGrid();
+    // Initialize grid with burrows and food (use FOOD_PER_CYCLE for initial food)
+    initGrid(FOOD_PER_CYCLE);
     
     // Clear and spawn mee-mops
     clearMeemops();
@@ -117,7 +124,7 @@ function endCycle() {
     meemops.push(...allOffspring);
     
     // Spawn new food for next cycle
-    spawnFood(8 + floor(random(5)));
+    spawnFood(FOOD_PER_CYCLE + floor(random(FOOD_RANDOM_RANGE)));
     
     // Advance cycle
     currentCycle++;
@@ -162,6 +169,68 @@ function updateStats() {
 function updatePlayButton() {
     let btn = document.getElementById('btn-play');
     btn.textContent = isPlaying ? 'Pause' : 'Play';
+}
+
+/**
+ * Update grid size and reset simulation
+ */
+function updateGridSize() {
+    let sizeInput = document.getElementById('setting-grid-size');
+    let newSize = parseInt(sizeInput.value);
+    
+    // Validate: must be between 10 and 50
+    if (newSize < 10) newSize = 10;
+    if (newSize > 50) newSize = 50;
+    sizeInput.value = newSize;
+    
+    // Update global grid size
+    GRID_SIZE = newSize;
+    CANVAS_SIZE = GRID_SIZE * CELL_SIZE;
+    
+    // Remove old canvas and create new one
+    let container = document.getElementById('canvas-container');
+    let oldCanvas = container.querySelector('canvas');
+    if (oldCanvas) {
+        oldCanvas.remove();
+    }
+    
+    // Create new canvas with updated size
+    let canvas = createCanvas(CANVAS_SIZE, CANVAS_SIZE);
+    canvas.parent('canvas-container');
+    
+    // Reset simulation with new grid size
+    initSimulation();
+}
+
+/**
+ * Update food per cycle setting
+ */
+function updateFoodPerCycle() {
+    let foodInput = document.getElementById('setting-food-per-cycle');
+    let newFood = parseInt(foodInput.value);
+    
+    // Validate: must be between 1 and 50
+    if (newFood < 1) newFood = 1;
+    if (newFood > 50) newFood = 50;
+    foodInput.value = newFood;
+    
+    FOOD_PER_CYCLE = newFood;
+}
+
+/**
+ * Toggle settings panel visibility
+ */
+function toggleSettings() {
+    let panel = document.getElementById('settings-panel');
+    let btn = document.getElementById('btn-settings');
+    
+    if (panel.style.display === 'none' || panel.style.display === '') {
+        panel.style.display = 'block';
+        btn.textContent = 'Hide Settings';
+    } else {
+        panel.style.display = 'none';
+        btn.textContent = 'Settings';
+    }
 }
 
 

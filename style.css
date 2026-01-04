@@ -178,6 +178,95 @@ footer {
     font-size: 0.9rem;
 }
 
+/* Settings Panel */
+.settings-panel {
+    background: var(--bg-card);
+    border-radius: 12px;
+    padding: 25px;
+    width: 100%;
+    max-width: 600px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+    margin-top: 10px;
+}
+
+.settings-panel h2 {
+    font-size: 1.5rem;
+    margin-bottom: 20px;
+    color: var(--accent-tertiary);
+    text-align: center;
+}
+
+.setting-group {
+    margin-bottom: 20px;
+}
+
+.setting-group label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 8px;
+}
+
+.setting-label {
+    font-weight: 600;
+    color: var(--text-light);
+    font-size: 1rem;
+}
+
+.setting-description {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.setting-input-group {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.setting-input-group input[type="number"] {
+    flex: 1;
+    padding: 10px 15px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text-light);
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    transition: border-color 0.2s ease;
+}
+
+.setting-input-group input[type="number"]:focus {
+    outline: none;
+    border-color: var(--accent-tertiary);
+    box-shadow: 0 0 10px rgba(0, 217, 255, 0.3);
+}
+
+.setting-apply-btn {
+    padding: 10px 20px;
+    background: linear-gradient(135deg, var(--accent-tertiary), #0099cc);
+    color: var(--bg-dark);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+}
+
+.setting-apply-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(0, 217, 255, 0.4);
+}
+
+#btn-settings {
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--text-light);
+    border: 2px solid var(--accent-tertiary);
+}
+
 /* Responsive adjustments */
 @media (max-width: 600px) {
     header h1 {
