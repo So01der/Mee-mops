@@ -174,6 +174,9 @@ class Meemop {
             // Skip animating food (already being collected)
             if (food.animating) continue;
             
+            // Skip pending food (already claimed by another mee-mop)
+            if (food.pendingCollection) continue;
+            
             // Skip meat if not carnivore (for future)
             if (food.isMeat && !this.traits.carnivore) continue;
             
@@ -341,10 +344,10 @@ class Meemop {
         
         if (tile === TILE_FOOD) {
             this.food++;
-            removeFood(this.x, this.y);
+            removeFood(this.x, this.y, this);
         } else if (tile === TILE_MEAT && this.traits.carnivore) {
             this.food++;
-            removeFood(this.x, this.y);
+            removeFood(this.x, this.y, this);
         }
     }
     

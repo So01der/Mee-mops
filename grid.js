@@ -107,19 +107,21 @@ function spawnFood(count) {
 
 /**
  * Remove food from a position (when eaten)
- * Starts a disappearing animation instead of removing immediately
+ * Marks food as pending collection - animation starts when mee-mop reaches it
+ * @param {number} x - X coordinate
+ * @param {number} y - Y coordinate
+ * @param {Object} collector - The mee-mop that collected this food
  */
-function removeFood(x, y) {
+function removeFood(x, y, collector = null) {
     if (grid[x][y] === TILE_FOOD || grid[x][y] === TILE_MEAT) {
         // Clear tile immediately (so logic knows food is gone)
         grid[x][y] = TILE_EMPTY;
         
-        // Find the food in foodPositions and mark it as animating
+        // Find the food in foodPositions and mark it as pending collection
         let food = foodPositions.find(f => f.x === x && f.y === y);
-        if (food && !food.animating) {
-            food.animating = true;
-            food.animProgress = 0;
-            food.animDuration = FOOD_ANIMATION_DURATION;
+        if (food && !food.animating && !food.pendingCollection) {
+            food.pendingCollection = true;
+            food.collector = collector; // Store reference to mee-mop collecting it
         }
     }
 }
@@ -254,8 +256,64 @@ function drawGrid() {
         }
     }
     
+    // Draw pending food (waiting for mee-mop to reach it)
+    drawPendingFood();
+    
     // Draw animating food (being collected)
     drawAnimatingFood();
+}
+
+/**
+ * Draw food items that are pending collection (waiting for mee-mop to reach them)
+ */
+function drawPendingFood() {
+    for (let food of foodPositions) {
+        if (food && food.pendingCollection && !food.animating) {
+            let x = food.x;
+            let y = food.y;
+            let screenX = x * CELL_SIZE;
+            let screenY = y * CELL_SIZE;
+            let cx = screenX + CELL_SIZE/2;
+            let cy = screenY + CELL_SIZE/2;
+            
+            // Draw based on food type (same as normal food)
+            if (food.isMeat) {
+                // Background
+                fill((x + y) % 2 === 0 ? COLOR_EMPTY : COLOR_EMPTY_ALT);
+                noStroke();
+                rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
+                
+                // Meat item
+                fill(COLOR_MEAT);
+                ellipse(cx, cy, CELL_SIZE * 0.5, CELL_SIZE * 0.4);
+                
+                // Bone
+                fill(240);
+                ellipse(cx - 6, cy, 5, 5);
+                ellipse(cx + 6, cy, 5, 5);
+                rect(cx - 5, cy - 1.5, 10, 3);
+            } else {
+                // Background
+                fill((x + y) % 2 === 0 ? COLOR_EMPTY : COLOR_EMPTY_ALT);
+                noStroke();
+                rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
+                
+                // Food item (little plant/berry)
+                fill(COLOR_FOOD);
+                
+                // Draw a cute little plant
+                stroke(60, 140, 60);
+                strokeWeight(2);
+                line(cx, cy + 6, cx, cy - 2);
+                
+                noStroke();
+                fill(COLOR_FOOD);
+                ellipse(cx - 4, cy - 4, 8, 8);
+                ellipse(cx + 4, cy - 4, 8, 8);
+                ellipse(cx, cy - 7, 8, 8);
+            }
+        }
+    }
 }
 
 /**
@@ -322,9 +380,37 @@ function drawAnimatingFood() {
 }
 
 /**
+ * Check if mee-mops have reached food they're collecting and start animations
+ */
+function checkFoodCollection() {
+    for (let food of foodPositions) {
+        if (food && food.pendingCollection && !food.animating && food.collector) {
+            // Check if collector mee-mop's display position matches food position
+            let meemop = food.collector;
+            if (meemop && !meemop.isDead) {
+                // Check if mee-mop's display position is close to food (within 0.5 tiles)
+                let dx = abs(meemop.displayX - food.x);
+                let dy = abs(meemop.displayY - food.y);
+                
+                if (dx < 0.5 && dy < 0.5) {
+                    // Mee-mop has reached the food! Start animation
+                    food.animating = true;
+                    food.animProgress = 0;
+                    food.animDuration = FOOD_ANIMATION_DURATION;
+                    food.pendingCollection = false;
+                }
+            }
+        }
+    }
+}
+
+/**
  * Update food animations and remove completed ones
  */
 function updateFoodAnimations() {
+    // Check if mee-mops have reached food they're collecting
+    checkFoodCollection();
+    
     // Update animation progress and remove completed animations
     for (let i = foodPositions.length - 1; i >= 0; i--) {
         let food = foodPositions[i];
@@ -339,10 +425,10 @@ function updateFoodAnimations() {
 }
 
 /**
- * Count total food on the grid (excluding animating food)
+ * Count total food on the grid (excluding animating and pending food)
  */
 function countFood() {
-    return foodPositions.filter(f => !f.animating).length;
+    return foodPositions.filter(f => !f.animating && !f.pendingCollection).length;
 }
 
 /**
