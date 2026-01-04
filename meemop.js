@@ -12,9 +12,13 @@ const FOOD_TO_REPRODUCE = 2;     // Food needed to reproduce
  */
 class Meemop {
     constructor(x, y, homeX, homeY, traits = {}) {
-        // Position
+        // Grid position (for logic)
         this.x = x;
         this.y = y;
+        
+        // Display position (for animation)
+        this.displayX = x;
+        this.displayY = y;
         
         // Home burrow position
         this.homeX = homeX;
@@ -25,6 +29,16 @@ class Meemop {
         this.isReturning = false;   // Heading back to burrow?
         this.isHome = true;         // Currently at home?
         this.isDead = false;        // Is this mee-mop dead?
+        
+        // Animation state
+        this.animating = false;
+        this.animStartX = x;
+        this.animStartY = y;
+        this.animTargetX = x;
+        this.animTargetY = y;
+        this.animProgress = 0;
+        const ANIMATION_DURATION = 10; // Frames per movement
+        this.animationDuration = ANIMATION_DURATION;
         
         // Traits (for future expansion)
         this.traits = {
@@ -187,6 +201,9 @@ class Meemop {
                 this.x = newX;
                 this.y = newY;
                 setOccupied(this.x, this.y, this);
+                
+                // Start animation to new position
+                this.startAnimation(this.x, this.y);
                 return;
             }
         }
@@ -250,6 +267,9 @@ class Meemop {
             this.x = constrain(newX, 0, GRID_SIZE - 1);
             this.y = constrain(newY, 0, GRID_SIZE - 1);
             setOccupied(this.x, this.y, this);
+            
+            // Start animation to new position
+            this.startAnimation(this.x, this.y);
         }
     }
     
@@ -274,6 +294,9 @@ class Meemop {
                 this.x = constrain(alt.x, 0, GRID_SIZE - 1);
                 this.y = constrain(alt.y, 0, GRID_SIZE - 1);
                 setOccupied(this.x, this.y, this);
+                
+                // Start animation to new position
+                this.startAnimation(this.x, this.y);
                 return true;
             }
         }
@@ -435,13 +458,71 @@ class Meemop {
     }
     
     /**
+     * Start animation to a target position
+     * @param {number} targetX - Target grid X position
+     * @param {number} targetY - Target grid Y position
+     */
+    startAnimation(targetX, targetY) {
+        // If already animating, smoothly transition to new target
+        if (this.animating) {
+            // Continue from current display position (mid-animation)
+            this.animStartX = this.displayX;
+            this.animStartY = this.displayY;
+            // Reset progress to continue animation smoothly
+            this.animProgress = 0;
+        } else {
+            // Start from current display position
+            this.animStartX = this.displayX;
+            this.animStartY = this.displayY;
+            this.animProgress = 0;
+        }
+        
+        this.animTargetX = targetX;
+        this.animTargetY = targetY;
+        this.animating = true;
+    }
+    
+    /**
+     * Update animation progress (call each frame)
+     */
+    updateAnimation() {
+        if (!this.animating) return;
+        
+        this.animProgress++;
+        
+        // Calculate interpolation factor (ease-in-out for smooth movement)
+        let t = this.animProgress / this.animationDuration;
+        if (t > 1) t = 1;
+        
+        // Ease-in-out function for smoother animation
+        let eased = t < 0.5 
+            ? 2 * t * t 
+            : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        
+        // Interpolate position
+        this.displayX = lerp(this.animStartX, this.animTargetX, eased);
+        this.displayY = lerp(this.animStartY, this.animTargetY, eased);
+        
+        // Check if animation is complete
+        if (this.animProgress >= this.animationDuration) {
+            this.displayX = this.animTargetX;
+            this.displayY = this.animTargetY;
+            this.animating = false;
+        }
+    }
+    
+    /**
      * Draw this mee-mop
      */
     draw() {
         if (this.isDead) return;
         
-        let screenX = this.x * CELL_SIZE + CELL_SIZE / 2;
-        let screenY = this.y * CELL_SIZE + CELL_SIZE / 2;
+        // Update animation
+        this.updateAnimation();
+        
+        // Use display position for rendering
+        let screenX = this.displayX * CELL_SIZE + CELL_SIZE / 2;
+        let screenY = this.displayY * CELL_SIZE + CELL_SIZE / 2;
         
         // Bobbing animation
         let bob = sin(frameCount * 0.1 + this.bobOffset) * 2;
