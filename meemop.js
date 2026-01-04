@@ -29,6 +29,7 @@ class Meemop {
         this.isReturning = false;   // Heading back to burrow?
         this.isHome = true;         // Currently at home?
         this.isDead = false;        // Is this mee-mop dead?
+        this.stayingHomeThisCycle = false;  // Stay home for entire cycle if has extra food
         
         // Animation state
         this.animating = false;
@@ -43,6 +44,16 @@ class Meemop {
         
         // Movement recording (for deferred animation)
         this.pendingAnimation = null;
+        
+        // Death animation state
+        this.isDying = false;
+        this.deathAnimProgress = 0;
+        this.deathAnimDuration = 20; // Frames for death animation
+        
+        // Birth animation state
+        this.isBeingBorn = true; // New mee-mops start with birth animation
+        this.birthAnimProgress = 0;
+        this.birthAnimDuration = 15; // Frames for birth animation
         
         // Traits (for future expansion)
         this.traits = {
@@ -89,15 +100,22 @@ class Meemop {
         this._recordOnly = recordOnly;
         this.pendingAnimation = null;
         
+        // If staying home this cycle (has extra food), stay home for entire cycle
+        if (this.stayingHomeThisCycle && this.isHome) {
+            this._recordOnly = false;
+            return;
+        }
+        
         // If at home and have enough food, stay home
         if (this.isHome && this.food >= FOOD_NEEDED) {
             this._recordOnly = false;
             return;
         }
         
-        // Leave home to find food
+        // Leave home to find food (clear stayingHomeThisCycle flag when leaving)
         if (this.isHome) {
             this.isHome = false;
+            this.stayingHomeThisCycle = false;
         }
         
         // Check if should return home
@@ -123,6 +141,10 @@ class Meemop {
         if (this.x === this.homeX && this.y === this.homeY) {
             this.isHome = true;
             this.isReturning = false;
+            // If they have extra food when returning home, stay home for rest of cycle
+            if (this.food > FOOD_NEEDED) {
+                this.stayingHomeThisCycle = true;
+            }
         }
         
         // Clear recordOnly flag
@@ -436,6 +458,13 @@ class Meemop {
         // Reset for new cycle
         this.isReturning = false;
         
+        // If mee-mop has leftover food after consumption (more than FOOD_NEEDED), they stay home next cycle
+        if (this.food > FOOD_NEEDED) {
+            this.stayingHomeThisCycle = true;
+        } else {
+            this.stayingHomeThisCycle = false;
+        }
+        
         return offspring;
     }
     
@@ -572,11 +601,27 @@ class Meemop {
         }
         
         // Food indicator (small dots)
+        // Green dots for food up to FOOD_NEEDED, yellow dots for extra food
         if (this.food > 0) {
-            fill(COLOR_FOOD);
             noStroke();
-            for (let i = 0; i < min(this.food, 3); i++) {
+            let dotCount = min(this.food, 3); // Show up to 3 dots
+            let baseFood = min(this.food, FOOD_NEEDED); // Green dots for base food
+            let extraFood = max(0, this.food - FOOD_NEEDED); // Yellow dots for extra
+            
+            // Draw green dots first (for FOOD_NEEDED)
+            fill(COLOR_FOOD);
+            for (let i = 0; i < min(baseFood, dotCount); i++) {
                 ellipse(screenX - 6 + i * 6, screenY + CELL_SIZE * 0.35, 5, 5);
+            }
+            
+            // Draw yellow dots on top for extra food
+            if (extraFood > 0) {
+                fill(255, 255, 0); // Yellow
+                let startIndex = baseFood;
+                let extraDotCount = min(extraFood, dotCount - baseFood);
+                for (let i = 0; i < extraDotCount; i++) {
+                    ellipse(screenX - 6 + (startIndex + i) * 6, screenY + CELL_SIZE * 0.35, 5, 5);
+                }
             }
         }
     }

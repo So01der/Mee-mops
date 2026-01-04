@@ -10,6 +10,7 @@ const TILE_EMPTY = 0;
 const TILE_BURROW = 1;
 const TILE_FOOD = 2;
 const TILE_MEAT = 3;
+const TILE_BLOCKED_BURROW = 4;  // Corner burrows that are blocked off
 
 // Colors (will be set up in setup())
 let COLOR_EMPTY;
@@ -57,12 +58,20 @@ function initGrid(initialFood = 20) {
     // Place burrows on all edge squares
     // Top and bottom edges
     for (let x = 0; x < GRID_SIZE; x++) {
-        setBurrow(x, 0);                    // Top edge
-        setBurrow(x, GRID_SIZE - 1);        // Bottom edge
+        // Check if this is a corner - corners are blocked
+        if (x === 0 || x === GRID_SIZE - 1) {
+            // Corner position - make it a blocked burrow
+            setBlockedBurrow(x, 0);                    // Top corners
+            setBlockedBurrow(x, GRID_SIZE - 1);        // Bottom corners
+        } else {
+            // Regular edge position - normal burrow
+            setBurrow(x, 0);                    // Top edge
+            setBurrow(x, GRID_SIZE - 1);        // Bottom edge
+        }
     }
     
-    // Left and right edges
-    for (let y = 0; y < GRID_SIZE; y++) {
+    // Left and right edges (skip corners, already handled above)
+    for (let y = 1; y < GRID_SIZE - 1; y++) {
         setBurrow(0, y);                    // Left edge
         setBurrow(GRID_SIZE - 1, y);        // Right edge
     }
@@ -80,6 +89,14 @@ function setBurrow(x, y) {
     if (!burrows.some(b => b.x === x && b.y === y)) {
         burrows.push({ x: x, y: y });
     }
+}
+
+/**
+ * Place a blocked burrow at the given position (corner burrows)
+ */
+function setBlockedBurrow(x, y) {
+    grid[x][y] = TILE_BLOCKED_BURROW;
+    // Do NOT add to burrows array - mee-mops can't use these
 }
 
 /**
@@ -173,7 +190,10 @@ function isValidPosition(x, y) {
  * Check if a position is walkable (not blocked)
  */
 function isWalkable(x, y) {
-    return isValidPosition(x, y);
+    if (!isValidPosition(x, y)) return false;
+    // Blocked burrows are not walkable
+    if (grid[x][y] === TILE_BLOCKED_BURROW) return false;
+    return true;
 }
 
 /**
@@ -208,6 +228,12 @@ function drawGrid() {
             // Burrow - just brown square
             else if (tile === TILE_BURROW) {
                 fill(COLOR_BURROW);
+                noStroke();
+                rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
+            }
+            // Blocked burrow (corner) - black square
+            else if (tile === TILE_BLOCKED_BURROW) {
+                fill(0);  // Black
                 noStroke();
                 rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
             }
