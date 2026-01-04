@@ -1,0 +1,202 @@
+/* Mee-mops Simulation Styles */
+
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Space+Mono&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --bg-dark: #1a1a2e;
+    --bg-medium: #16213e;
+    --bg-card: #0f3460;
+    --accent-primary: #e94560;
+    --accent-secondary: #f39422;
+    --accent-tertiary: #00d9ff;
+    --text-light: #eaeaea;
+    --text-muted: #a0a0a0;
+    --burrow-color: #8b5a2b;
+    --food-color: #7cfc00;
+}
+
+body {
+    font-family: 'Fredoka', sans-serif;
+    background: linear-gradient(135deg, var(--bg-dark) 0%, var(--bg-medium) 50%, #0a0a1a 100%);
+    min-height: 100vh;
+    color: var(--text-light);
+}
+
+.container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+header h1 {
+    font-size: 3rem;
+    font-weight: 600;
+    background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary), var(--accent-tertiary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: 0 0 40px rgba(233, 69, 96, 0.3);
+    letter-spacing: 2px;
+}
+
+.subtitle {
+    font-family: 'Space Mono', monospace;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin-top: 5px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+}
+
+main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+#canvas-container {
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 
+        0 0 0 3px var(--bg-card),
+        0 0 30px rgba(233, 69, 96, 0.2),
+        0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+#canvas-container canvas {
+    display: block;
+}
+
+.controls {
+    background: var(--bg-card);
+    border-radius: 12px;
+    padding: 20px;
+    width: 100%;
+    max-width: 600px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+}
+
+.stats {
+    display: flex;
+    justify-content: space-around;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 20px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    min-width: 80px;
+}
+
+.stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.stat-value {
+    font-size: 1.8rem;
+    font-weight: 600;
+    color: var(--accent-tertiary);
+    text-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+}
+
+.buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+button {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1rem;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+#btn-step {
+    background: linear-gradient(135deg, var(--accent-tertiary), #0099cc);
+    color: var(--bg-dark);
+}
+
+#btn-cycle {
+    background: linear-gradient(135deg, var(--accent-secondary), #cc7700);
+    color: var(--bg-dark);
+}
+
+#btn-play {
+    background: linear-gradient(135deg, var(--accent-primary), #cc2244);
+    color: white;
+}
+
+#btn-reset {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-light);
+    border: 2px solid var(--text-muted);
+}
+
+button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+}
+
+button:active {
+    transform: translateY(0);
+}
+
+footer {
+    text-align: center;
+    margin-top: 30px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+    header h1 {
+        font-size: 2rem;
+    }
+    
+    .stat {
+        min-width: 70px;
+        padding: 8px 12px;
+    }
+    
+    .stat-value {
+        font-size: 1.4rem;
+    }
+    
+    button {
+        padding: 10px 16px;
+        font-size: 0.85rem;
+    }
+}
+
+

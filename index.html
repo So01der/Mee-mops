@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mee-mops - Artificial Life Simulation</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Load p5.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Mee-mops</h1>
+            <p class="subtitle">Artificial Life Simulation</p>
+        </header>
+        
+        <main>
+            <!-- p5.js canvas will be inserted here -->
+            <div id="canvas-container"></div>
+            
+            <div class="controls">
+                <div class="stats">
+                    <div class="stat">
+                        <span class="stat-label">Cycle</span>
+                        <span id="cycle-count" class="stat-value">1</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Turn</span>
+                        <span id="turn-count" class="stat-value">1</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Mee-mops</span>
+                        <span id="meemop-count" class="stat-value">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Food</span>
+                        <span id="food-count" class="stat-value">0</span>
+                    </div>
+                </div>
+                
+                <div class="buttons">
+                    <button id="btn-step" onclick="stepTurn()">Next Turn</button>
+                    <button id="btn-cycle" onclick="completeCycle()">Complete Cycle</button>
+                    <button id="btn-play" onclick="togglePlay()">Play</button>
+                    <button id="btn-reset" onclick="resetSimulation()">Reset</button>
+                </div>
+            </div>
+        </main>
+        
+        <footer>
+            <p>Watch your mee-mops explore, eat, and evolve!</p>
+        </footer>
+    </div>
+
+    <!-- Load game scripts in order -->
+    <script src="grid.js"></script>
+    <script src="meemop.js"></script>
+    <script src="sketch.js"></script>
+</body>
+</html>
+
+
