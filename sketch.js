@@ -16,7 +16,7 @@ let roundTripCount = 0;        // Tracks forward+backward completion
 // Settings
 let FOOD_PER_CYCLE = 20;  // Base food spawned per cycle (configurable)
 let FOOD_RANDOM_RANGE = 5;  // Random variation added to food spawn
-let INITIAL_MEEMOPS = 6;  // Number of mee-mops to spawn at start of each cycle
+let INITIAL_MEEMOPS = 6;  // Number of mee-mops at simulation start (only reproduction adds more)
 
 // Animation system
 let animationMode = 'sequential';  // 'sequential' (default) or 'simultaneous'
@@ -119,6 +119,9 @@ function draw() {
     
     // Draw the grid (tiles, burrows, food)
     drawGrid();
+    
+    // Update food animations
+    updateFoodAnimations();
     
     // Handle animation playback
     if (isPlayingAnimation) {
@@ -350,9 +353,6 @@ function endCycle() {
     
     // Add offspring
     meemops.push(...allOffspring);
-    
-    // At the beginning of each new cycle, spawn initial mee-mops randomly distributed
-    spawnMeemopsRandomly(INITIAL_MEEMOPS);
     
     // Rebuild turn order to include new mee-mops
     initializeTurnOrder();

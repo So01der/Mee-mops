@@ -27,6 +27,9 @@ let burrows = [];
 // List of all food positions
 let foodPositions = [];
 
+// Food animation settings
+const FOOD_ANIMATION_DURATION = 15; // Frames for food to disappear
+
 // Occupancy grid - tracks which mee-mops are at which positions
 // occupancyGrid[y][x] = mee-mop reference or null
 let occupancyGrid = [];
@@ -104,12 +107,20 @@ function spawnFood(count) {
 
 /**
  * Remove food from a position (when eaten)
+ * Starts a disappearing animation instead of removing immediately
  */
 function removeFood(x, y) {
     if (grid[x][y] === TILE_FOOD || grid[x][y] === TILE_MEAT) {
+        // Clear tile immediately (so logic knows food is gone)
         grid[x][y] = TILE_EMPTY;
-        // Remove from foodPositions array
-        foodPositions = foodPositions.filter(f => !(f.x === x && f.y === y));
+        
+        // Find the food in foodPositions and mark it as animating
+        let food = foodPositions.find(f => f.x === x && f.y === y);
+        if (food && !food.animating) {
+            food.animating = true;
+            food.animProgress = 0;
+            food.animDuration = FOOD_ANIMATION_DURATION;
+        }
     }
 }
 
@@ -242,13 +253,96 @@ function drawGrid() {
             }
         }
     }
+    
+    // Draw animating food (being collected)
+    drawAnimatingFood();
 }
 
 /**
- * Count total food on the grid
+ * Draw food items that are animating (disappearing)
+ */
+function drawAnimatingFood() {
+    for (let food of foodPositions) {
+        if (food && food.animating && food.animProgress !== undefined) {
+            let x = food.x;
+            let y = food.y;
+            let screenX = x * CELL_SIZE;
+            let screenY = y * CELL_SIZE;
+            let cx = screenX + CELL_SIZE/2;
+            let cy = screenY + CELL_SIZE/2;
+            
+            // Calculate animation progress (0 to 1)
+            let t = food.animProgress / food.animDuration;
+            let scaleFactor = 1 - t; // Shrink from 1 to 0
+            let alpha = 255 * (1 - t); // Fade from 255 to 0
+            
+            // Draw based on food type
+            push();
+            colorMode(RGB, 255);
+            
+            if (food.isMeat) {
+                // Meat with fade and shrink
+                push();
+                translate(cx, cy);
+                scale(scaleFactor);
+                
+                // Meat color with alpha
+                fill(180, 60, 60, alpha);
+                ellipse(0, 0, CELL_SIZE * 0.5, CELL_SIZE * 0.4);
+                
+                // Bone
+                fill(240, 240, 240, alpha);
+                ellipse(-6, 0, 5, 5);
+                ellipse(6, 0, 5, 5);
+                rect(-5, -1.5, 10, 3);
+                pop();
+            } else {
+                // Plant food with fade and shrink
+                push();
+                translate(cx, cy);
+                scale(scaleFactor);
+                
+                // Stem
+                stroke(60, 140, 60, alpha);
+                strokeWeight(2);
+                line(0, 6, 0, -2);
+                
+                // Leaves - food color with alpha
+                noStroke();
+                fill(124, 252, 0, alpha);
+                ellipse(-4, -4, 8, 8);
+                ellipse(4, -4, 8, 8);
+                ellipse(0, -7, 8, 8);
+                pop();
+            }
+            
+            pop();
+        }
+    }
+}
+
+/**
+ * Update food animations and remove completed ones
+ */
+function updateFoodAnimations() {
+    // Update animation progress and remove completed animations
+    for (let i = foodPositions.length - 1; i >= 0; i--) {
+        let food = foodPositions[i];
+        if (food.animating) {
+            food.animProgress++;
+            // Remove food once animation is complete
+            if (food.animProgress >= food.animDuration) {
+                foodPositions.splice(i, 1);
+            }
+        }
+    }
+}
+
+/**
+ * Count total food on the grid (excluding animating food)
  */
 function countFood() {
-    return foodPositions.length;
+    return foodPositions.filter(f => !f.animating).length;
 }
 
 /**

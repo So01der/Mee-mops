@@ -171,6 +171,9 @@ class Meemop {
         const MAX_DETECTION_RANGE = 5; // Only detect food up to 5 spaces away
         
         for (let food of foodPositions) {
+            // Skip animating food (already being collected)
+            if (food.animating) continue;
+            
             // Skip meat if not carnivore (for future)
             if (food.isMeat && !this.traits.carnivore) continue;
             
