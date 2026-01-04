@@ -450,13 +450,37 @@ class Meemop {
 }
 
 /**
- * Spawn mee-mops at burrows
+ * Spawn mee-mops at burrows (legacy function, kept for compatibility)
  */
 function spawnMeemops(count) {
-    for (let i = 0; i < count && i < burrows.length; i++) {
-        let burrow = burrows[i];
+    spawnMeemopsRandomly(count);
+}
+
+/**
+ * Spawn mee-mops randomly at burrows
+ */
+function spawnMeemopsRandomly(count) {
+    // Get list of available (unoccupied) burrows
+    let availableBurrows = [];
+    for (let burrow of burrows) {
+        if (!isOccupied(burrow.x, burrow.y)) {
+            availableBurrows.push(burrow);
+        }
+    }
+    
+    // Shuffle available burrows
+    for (let i = availableBurrows.length - 1; i > 0; i--) {
+        let j = floor(random(i + 1));
+        [availableBurrows[i], availableBurrows[j]] = [availableBurrows[j], availableBurrows[i]];
+    }
+    
+    // Spawn mee-mops at available burrows
+    let spawned = 0;
+    for (let i = 0; i < count && i < availableBurrows.length; i++) {
+        let burrow = availableBurrows[i];
         let meemop = new Meemop(burrow.x, burrow.y, burrow.x, burrow.y);
         meemops.push(meemop);
+        spawned++;
     }
 }
 

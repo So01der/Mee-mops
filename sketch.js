@@ -16,6 +16,7 @@ let roundTripCount = 0;        // Tracks forward+backward completion
 // Settings
 let FOOD_PER_CYCLE = 20;  // Base food spawned per cycle (configurable)
 let FOOD_RANDOM_RANGE = 5;  // Random variation added to food spawn
+let INITIAL_MEEMOPS = 6;  // Number of mee-mops to spawn at start of each cycle
 
 /**
  * p5.js setup - runs once at start
@@ -52,7 +53,7 @@ function initSimulation() {
     
     // Clear and spawn mee-mops
     clearMeemops();
-    spawnMeemops(6);  // Start with 6 mee-mops
+    spawnMeemopsRandomly(INITIAL_MEEMOPS);
     
     // Initialize turn order
     initializeTurnOrder();
@@ -202,6 +203,9 @@ function endCycle() {
     // Add offspring
     meemops.push(...allOffspring);
     
+    // At the beginning of each new cycle, spawn initial mee-mops randomly distributed
+    spawnMeemopsRandomly(INITIAL_MEEMOPS);
+    
     // Rebuild turn order to include new mee-mops
     initializeTurnOrder();
     
@@ -297,6 +301,21 @@ function updateFoodPerCycle() {
     foodInput.value = newFood;
     
     FOOD_PER_CYCLE = newFood;
+}
+
+/**
+ * Update initial mee-mops setting
+ */
+function updateInitialMeemops() {
+    let meemopsInput = document.getElementById('setting-initial-meemops');
+    let newCount = parseInt(meemopsInput.value);
+    
+    // Validate: must be between 1 and 100
+    if (newCount < 1) newCount = 1;
+    if (newCount > 100) newCount = 100;
+    meemopsInput.value = newCount;
+    
+    INITIAL_MEEMOPS = newCount;
 }
 
 /**
