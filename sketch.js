@@ -18,6 +18,14 @@ let FOOD_PER_CYCLE = 20;  // Base food spawned per cycle (configurable)
 let FOOD_RANDOM_RANGE = 5;  // Random variation added to food spawn
 let INITIAL_MEEMOPS = 6;  // Number of mee-mops to spawn at start of each cycle
 
+// Animation system
+let animationMode = 'sequential';  // 'sequential' (default) or 'simultaneous'
+let ANIMATION_SPEED = 1.0;  // Speed multiplier (0.25 = slow, 4.0 = fast)
+let isPlayingAnimation = false;  // True when animating movements
+let animationQueue = [];  // Array of mee-mops with pending animations
+let currentAnimatingIndex = 0;  // Current position in queue (sequential mode)
+let shouldCompleteCycle = false;  // Flag to continue completing cycle after animations
+
 /**
  * p5.js setup - runs once at start
  */
@@ -38,6 +46,9 @@ function setup() {
     
     // Initialize the simulation
     initSimulation();
+    
+    // Initialize animation speed display
+    updateAnimationSpeed(ANIMATION_SPEED);
 }
 
 /**
@@ -47,6 +58,12 @@ function initSimulation() {
     currentCycle = 1;
     currentTurn = 1;
     isPlaying = false;
+    
+    // Reset animation state
+    isPlayingAnimation = false;
+    animationQueue = [];
+    currentAnimatingIndex = 0;
+    shouldCompleteCycle = false;
     
     // Initialize grid with burrows and food (use FOOD_PER_CYCLE for initial food)
     initGrid(FOOD_PER_CYCLE);
@@ -103,23 +120,81 @@ function draw() {
     // Draw the grid (tiles, burrows, food)
     drawGrid();
     
+    // Handle animation playback
+    if (isPlayingAnimation) {
+        if (animationMode === 'sequential') {
+            // Check if current mee-mop finished animating
+            if (currentAnimatingIndex < animationQueue.length) {
+                let currentAnim = animationQueue[currentAnimatingIndex];
+                if (!currentAnim.meemop.animating) {
+                    // Current animation complete, move to next
+                    currentAnimatingIndex++;
+                    if (currentAnimatingIndex < animationQueue.length) {
+                        // Start next animation
+                        let nextAnim = animationQueue[currentAnimatingIndex];
+                        // Ensure display position matches starting position
+                        nextAnim.meemop.displayX = nextAnim.fromX;
+                        nextAnim.meemop.displayY = nextAnim.fromY;
+                        nextAnim.meemop.startAnimation(nextAnim.toX, nextAnim.toY);
+                    } else {
+                        // All animations complete
+                        isPlayingAnimation = false;
+                        completeTurnLogic();
+                        
+                        // If we were completing a cycle, continue
+                        if (shouldCompleteCycle) {
+                            completeCycle();
+                        }
+                    }
+                }
+            }
+        } else {
+            // Simultaneous mode: check if all animations are complete
+            let allComplete = true;
+            for (let anim of animationQueue) {
+                if (anim.meemop.animating) {
+                    allComplete = false;
+                    break;
+                }
+            }
+            if (allComplete) {
+                isPlayingAnimation = false;
+                completeTurnLogic();
+                
+                // If we were completing a cycle, continue
+                if (shouldCompleteCycle) {
+                    completeCycle();
+                }
+            }
+        }
+    }
+    
     // Draw all mee-mops
     drawMeemops();
     
-    // If playing, advance automatically
-    if (isPlaying && frameCount % Math.floor(playSpeed / 16) === 0) {
+    // If playing, advance automatically (only if not animating)
+    if (isPlaying && !isPlayingAnimation && frameCount % Math.floor(playSpeed / 16) === 0) {
         stepTurn();
     }
 }
 
 /**
  * Advance one turn - all mee-mops move in order
+ * CRITICAL: All game logic executes immediately, then animations play back
  */
 function stepTurn() {
+    // Don't allow new turns while animations are playing
+    if (isPlayingAnimation) {
+        return;
+    }
+    
     // Decompose old meat (meat older than 1 turn)
     decomposeMeat(currentCycle, currentTurn);
     
-    // Process all mee-mops in turn order
+    // Clear animation queue from previous turn
+    animationQueue = [];
+    
+    // STEP 1: Execute ALL game logic immediately (positions, food, state all update)
     if (turnOrder.length > 0) {
         // Process all mee-mops starting from currentTurnIndex in the current direction
         let index = currentTurnIndex;
@@ -132,7 +207,23 @@ function stepTurn() {
             
             // Make sure index is valid and mee-mop is alive
             if (meemopIndex >= 0 && meemopIndex < meemops.length && meemops[meemopIndex] && !meemops[meemopIndex].isDead) {
-                meemops[meemopIndex].takeTurn(currentTurn);
+                // Record starting position before turn
+                let startX = meemops[meemopIndex].x;
+                let startY = meemops[meemopIndex].y;
+                
+                // Execute turn logic (this updates x, y immediately)
+                meemops[meemopIndex].takeTurn(currentTurn, true); // Pass true to record instead of animate
+                
+                // If position changed, add to animation queue
+                if (meemops[meemopIndex].x !== startX || meemops[meemopIndex].y !== startY) {
+                    animationQueue.push({
+                        meemop: meemops[meemopIndex],
+                        fromX: startX,
+                        fromY: startY,
+                        toX: meemops[meemopIndex].x,
+                        toY: meemops[meemopIndex].y
+                    });
+                }
             }
             
             lastProcessedIndex = index;
@@ -167,6 +258,39 @@ function stepTurn() {
         }
     }
     
+    // STEP 2: Start animation playback
+    if (animationQueue.length > 0) {
+        isPlayingAnimation = true;
+        currentAnimatingIndex = 0;
+        
+        if (animationMode === 'simultaneous') {
+            // Start all animations at once
+            for (let anim of animationQueue) {
+                // Ensure display position matches starting position
+                anim.meemop.displayX = anim.fromX;
+                anim.meemop.displayY = anim.fromY;
+                anim.meemop.startAnimation(anim.toX, anim.toY);
+            }
+        } else {
+            // Sequential mode: start first animation
+            let firstAnim = animationQueue[0];
+            // Ensure display position matches starting position
+            firstAnim.meemop.displayX = firstAnim.fromX;
+            firstAnim.meemop.displayY = firstAnim.fromY;
+            firstAnim.meemop.startAnimation(firstAnim.toX, firstAnim.toY);
+        }
+    } else {
+        // No animations, complete turn immediately
+        completeTurnLogic();
+    }
+    
+    updateStats();
+}
+
+/**
+ * Complete turn logic (called after animations finish or if no animations)
+ */
+function completeTurnLogic() {
     currentTurn++;
     
     // Check if cycle is complete
@@ -181,11 +305,32 @@ function stepTurn() {
  * Complete the rest of the current cycle
  */
 function completeCycle() {
-    while (currentTurn <= TURNS_PER_CYCLE) {
-        stepTurn();
+    // Don't allow if animations are playing (unless we're continuing)
+    if (isPlayingAnimation && !shouldCompleteCycle) {
+        return;
     }
-    endCycle();
-    updateStats();
+    
+    // Set flag to continue after animations
+    shouldCompleteCycle = true;
+    
+    // Complete remaining turns (animations will play automatically)
+    while (currentTurn <= TURNS_PER_CYCLE && !isPlayingAnimation) {
+        stepTurn();
+        // If stepTurn started animations, wait for draw loop to continue
+        if (isPlayingAnimation) {
+            return;
+        }
+    }
+    
+    // If we get here and cycle is complete, end it
+    if (currentTurn > TURNS_PER_CYCLE) {
+        shouldCompleteCycle = false;
+        endCycle();
+        updateStats();
+    } else {
+        // Reset flag if we're done
+        shouldCompleteCycle = false;
+    }
 }
 
 /**
@@ -334,6 +479,25 @@ function toggleSettings() {
     } else {
         panel.style.display = 'none';
         btn.textContent = 'Settings';
+    }
+}
+
+/**
+ * Update animation mode setting
+ */
+function updateAnimationMode() {
+    let checkbox = document.getElementById('setting-animation-mode');
+    animationMode = checkbox.checked ? 'sequential' : 'simultaneous';
+}
+
+/**
+ * Update animation speed setting
+ */
+function updateAnimationSpeed(value) {
+    ANIMATION_SPEED = parseFloat(value);
+    let display = document.getElementById('animation-speed-display');
+    if (display) {
+        display.textContent = ANIMATION_SPEED.toFixed(2) + 'x';
     }
 }
 

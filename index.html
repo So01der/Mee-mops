@@ -81,6 +81,30 @@
                                onchange="updateInitialMeemops()">
                     </div>
                 </div>
+                <div class="setting-group">
+                    <label for="setting-animation-mode">
+                        <span class="setting-label">Animation Mode</span>
+                        <span class="setting-description">How mee-mop movements are animated</span>
+                    </label>
+                    <div class="setting-input-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="setting-animation-mode" checked 
+                                   onchange="updateAnimationMode()">
+                            <span>Sequential (one at a time)</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="setting-group">
+                    <label for="setting-animation-speed">
+                        <span class="setting-label">Animation Speed</span>
+                        <span class="setting-description">Speed multiplier for movement animations</span>
+                    </label>
+                    <div class="setting-input-group">
+                        <input type="range" id="setting-animation-speed" min="0.25" max="4" step="0.25" value="1.0" 
+                               oninput="updateAnimationSpeed(this.value)">
+                        <span id="animation-speed-display" class="speed-display">1.0x</span>
+                    </div>
+                </div>
             </div>
         </main>
         

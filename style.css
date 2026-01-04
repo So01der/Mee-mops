@@ -261,6 +261,61 @@ footer {
     box-shadow: 0 5px 15px rgba(0, 217, 255, 0.4);
 }
 
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    color: var(--text-light);
+    font-size: 1rem;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: var(--accent-tertiary);
+}
+
+.setting-input-group input[type="range"] {
+    flex: 1;
+    height: 8px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+    outline: none;
+    -webkit-appearance: none;
+}
+
+.setting-input-group input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    background: var(--accent-tertiary);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+}
+
+.setting-input-group input[type="range"]::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    background: var(--accent-tertiary);
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+}
+
+.speed-display {
+    min-width: 50px;
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    color: var(--accent-tertiary);
+    font-weight: 600;
+    font-size: 1rem;
+}
+
 #btn-settings {
     background: rgba(255, 255, 255, 0.15);
     color: var(--text-light);

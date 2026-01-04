@@ -37,8 +37,12 @@ class Meemop {
         this.animTargetX = x;
         this.animTargetY = y;
         this.animProgress = 0;
-        const ANIMATION_DURATION = 10; // Frames per movement
-        this.animationDuration = ANIMATION_DURATION;
+        const BASE_ANIMATION_DURATION = 10; // Base frames per movement
+        this.baseAnimationDuration = BASE_ANIMATION_DURATION;
+        this.animationDuration = BASE_ANIMATION_DURATION;
+        
+        // Movement recording (for deferred animation)
+        this.pendingAnimation = null;
         
         // Traits (for future expansion)
         this.traits = {
@@ -76,12 +80,18 @@ class Meemop {
     /**
      * Take a turn - move and interact with the world
      * @param {number} currentTurn - Current turn number in the cycle (1-5)
+     * @param {boolean} recordOnly - If true, record movements but don't animate (for deferred animation)
      */
-    takeTurn(currentTurn = 1) {
+    takeTurn(currentTurn = 1, recordOnly = false) {
         if (this.isDead) return;
+        
+        // Store recordOnly flag for this turn (used by movement functions)
+        this._recordOnly = recordOnly;
+        this.pendingAnimation = null;
         
         // If at home and have enough food, stay home
         if (this.isHome && this.food >= FOOD_NEEDED) {
+            this._recordOnly = false;
             return;
         }
         
@@ -92,7 +102,10 @@ class Meemop {
         
         // Check if should return home
         let foodGoal = FOOD_NEEDED * this.traits.greed;
-        if (this.food >= foodGoal) {
+        
+        // On turns 1 and 2, continue gathering food even if we have enough (to get surplus)
+        const shouldGatherSurplus = (currentTurn === 1 || currentTurn === 2);
+        if (this.food >= foodGoal && !shouldGatherSurplus) {
             this.isReturning = true;
         }
         
@@ -103,16 +116,17 @@ class Meemop {
             this.searchForFood();
         }
         
-        // Check for food at current position
-        // On turns 1 and 2, also gather extra food within movement range
-        const gatherExtraFood = (currentTurn === 1 || currentTurn === 2);
-        this.checkForFood(gatherExtraFood);
+        // Check for food at current position ONLY
+        this.checkForFood();
         
         // Check if arrived home
         if (this.x === this.homeX && this.y === this.homeY) {
             this.isHome = true;
             this.isReturning = false;
         }
+        
+        // Clear recordOnly flag
+        this._recordOnly = false;
     }
     
     /**
@@ -202,8 +216,12 @@ class Meemop {
                 this.y = newY;
                 setOccupied(this.x, this.y, this);
                 
-                // Start animation to new position
-                this.startAnimation(this.x, this.y);
+                // Record or animate movement
+                if (this._recordOnly) {
+                    this.pendingAnimation = { toX: this.x, toY: this.y };
+                } else {
+                    this.startAnimation(this.x, this.y);
+                }
                 return;
             }
         }
@@ -268,8 +286,12 @@ class Meemop {
             this.y = constrain(newY, 0, GRID_SIZE - 1);
             setOccupied(this.x, this.y, this);
             
-            // Start animation to new position
-            this.startAnimation(this.x, this.y);
+            // Record or animate movement
+            if (this._recordOnly) {
+                this.pendingAnimation = { toX: this.x, toY: this.y };
+            } else {
+                this.startAnimation(this.x, this.y);
+            }
         }
     }
     
@@ -295,8 +317,12 @@ class Meemop {
                 this.y = constrain(alt.y, 0, GRID_SIZE - 1);
                 setOccupied(this.x, this.y, this);
                 
-                // Start animation to new position
-                this.startAnimation(this.x, this.y);
+                // Record or animate movement
+                if (this._recordOnly) {
+                    this.pendingAnimation = { toX: this.x, toY: this.y };
+                } else {
+                    this.startAnimation(this.x, this.y);
+                }
                 return true;
             }
         }
@@ -305,10 +331,9 @@ class Meemop {
     
     /**
      * Check if there's food at current position and eat it
-     * @param {boolean} gatherExtraFood - If true, also collect food within movement range (2 spaces)
      */
-    checkForFood(gatherExtraFood = false) {
-        // Always check current position first
+    checkForFood() {
+        // Check current position only
         let tile = getTile(this.x, this.y);
         
         if (tile === TILE_FOOD) {
@@ -317,40 +342,6 @@ class Meemop {
         } else if (tile === TILE_MEAT && this.traits.carnivore) {
             this.food++;
             removeFood(this.x, this.y);
-        }
-        
-        // On turns 1 and 2, gather extra food within movement range (2 spaces)
-        if (gatherExtraFood) {
-            const MOVEMENT_RANGE = 2; // Mee-mops move 2 steps per turn
-            
-            // Check all tiles within movement range
-            for (let dx = -MOVEMENT_RANGE; dx <= MOVEMENT_RANGE; dx++) {
-                for (let dy = -MOVEMENT_RANGE; dy <= MOVEMENT_RANGE; dy++) {
-                    // Skip current position (already checked)
-                    if (dx === 0 && dy === 0) continue;
-                    
-                    // Calculate Manhattan distance
-                    let manhattanDist = abs(dx) + abs(dy);
-                    if (manhattanDist > MOVEMENT_RANGE) continue;
-                    
-                    let checkX = this.x + dx;
-                    let checkY = this.y + dy;
-                    
-                    // Check if position is valid
-                    if (!isValidPosition(checkX, checkY)) continue;
-                    
-                    let checkTile = getTile(checkX, checkY);
-                    
-                    // Collect food if found
-                    if (checkTile === TILE_FOOD) {
-                        this.food++;
-                        removeFood(checkX, checkY);
-                    } else if (checkTile === TILE_MEAT && this.traits.carnivore) {
-                        this.food++;
-                        removeFood(checkX, checkY);
-                    }
-                }
-            }
         }
     }
     
@@ -463,6 +454,13 @@ class Meemop {
      * @param {number} targetY - Target grid Y position
      */
     startAnimation(targetX, targetY) {
+        // Update animation duration based on global speed (if available)
+        if (typeof ANIMATION_SPEED !== 'undefined') {
+            this.animationDuration = Math.max(1, Math.floor(this.baseAnimationDuration / ANIMATION_SPEED));
+        } else {
+            this.animationDuration = this.baseAnimationDuration;
+        }
+        
         // If already animating, smoothly transition to new target
         if (this.animating) {
             // Continue from current display position (mid-animation)
