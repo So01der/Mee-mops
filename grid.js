@@ -27,6 +27,10 @@ let burrows = [];
 // List of all food positions
 let foodPositions = [];
 
+// Occupancy grid - tracks which mee-mops are at which positions
+// occupancyGrid[y][x] = mee-mop reference or null
+let occupancyGrid = [];
+
 /**
  * Initialize the grid with empty tiles and burrows on edges
  * @param {number} initialFood - Amount of food to spawn initially (optional)
@@ -43,6 +47,9 @@ function initGrid(initialFood = 20) {
             grid[x][y] = TILE_EMPTY;
         }
     }
+    
+    // Initialize occupancy grid
+    clearOccupancyGrid();
     
     // Place burrows on all edge squares
     // Top and bottom edges
@@ -216,6 +223,76 @@ function drawGrid() {
  */
 function countFood() {
     return foodPositions.length;
+}
+
+/**
+ * Initialize or clear the occupancy grid
+ */
+function clearOccupancyGrid() {
+    occupancyGrid = [];
+    for (let y = 0; y < GRID_SIZE; y++) {
+        occupancyGrid[y] = [];
+        for (let x = 0; x < GRID_SIZE; x++) {
+            occupancyGrid[y][x] = null;
+        }
+    }
+}
+
+/**
+ * Check if a position is occupied by a mee-mop
+ */
+function isOccupied(x, y) {
+    if (!isValidPosition(x, y)) return true; // Out of bounds counts as occupied
+    return occupancyGrid[y][x] !== null;
+}
+
+/**
+ * Set a position as occupied by a mee-mop
+ */
+function setOccupied(x, y, meemop) {
+    if (!isValidPosition(x, y)) return;
+    occupancyGrid[y][x] = meemop;
+}
+
+/**
+ * Clear occupancy at a position
+ */
+function clearOccupied(x, y) {
+    if (!isValidPosition(x, y)) return;
+    occupancyGrid[y][x] = null;
+}
+
+/**
+ * Find the nearest unoccupied burrow to a given position
+ * Favor left (lower x), then up (lower y) in case of ties
+ * Returns {x, y} or null if no burrow available
+ */
+function findNearestAvailableBurrow(fromX, fromY) {
+    let nearest = null;
+    let nearestDist = Infinity;
+    
+    for (let burrow of burrows) {
+        // Skip if occupied
+        if (isOccupied(burrow.x, burrow.y)) continue;
+        
+        // Manhattan distance
+        let dist = abs(burrow.x - fromX) + abs(burrow.y - fromY);
+        
+        if (dist < nearestDist) {
+            nearestDist = dist;
+            nearest = burrow;
+        } else if (dist === nearestDist && nearest) {
+            // Tie-breaker: favor left (lower x)
+            if (burrow.x < nearest.x) {
+                nearest = burrow;
+            } else if (burrow.x === nearest.x && burrow.y < nearest.y) {
+                // If same x, favor up (lower y)
+                nearest = burrow;
+            }
+        }
+    }
+    
+    return nearest;
 }
 
 

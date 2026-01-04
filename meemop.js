@@ -38,6 +38,9 @@ class Meemop {
         this.color = this.generateColor();
         this.eyeOffset = random(-1, 1);     // Slight variation
         this.bobOffset = random(0, TWO_PI); // Animation offset
+        
+        // Register in occupancy grid
+        setOccupied(x, y, this);
     }
     
     /**
@@ -106,21 +109,7 @@ class Meemop {
                 break;
             }
             
-            let dx = this.homeX - this.x;
-            let dy = this.homeY - this.y;
-            
-            // Move one step towards home
-            if (abs(dx) > abs(dy)) {
-                this.x += dx > 0 ? 1 : -1;
-            } else if (dy !== 0) {
-                this.y += dy > 0 ? 1 : -1;
-            } else if (dx !== 0) {
-                this.x += dx > 0 ? 1 : -1;
-            }
-            
-            // Keep within bounds
-            this.x = constrain(this.x, 0, GRID_SIZE - 1);
-            this.y = constrain(this.y, 0, GRID_SIZE - 1);
+            this.tryMoveTowards(this.homeX, this.homeY);
         }
     }
     
@@ -134,25 +123,11 @@ class Meemop {
             let nearest = this.findNearestFood();
             
             if (nearest) {
-                // Move towards food
-                let dx = nearest.x - this.x;
-                let dy = nearest.y - this.y;
-                
-                if (abs(dx) > abs(dy)) {
-                    this.x += dx > 0 ? 1 : -1;
-                } else if (dy !== 0) {
-                    this.y += dy > 0 ? 1 : -1;
-                } else if (dx !== 0) {
-                    this.x += dx > 0 ? 1 : -1;
-                }
+                this.tryMoveTowards(nearest.x, nearest.y);
             } else {
                 // Wander randomly
                 this.wander();
             }
-            
-            // Keep within bounds
-            this.x = constrain(this.x, 0, GRID_SIZE - 1);
-            this.y = constrain(this.y, 0, GRID_SIZE - 1);
         }
     }
     
@@ -188,14 +163,113 @@ class Meemop {
             { dx: 1, dy: 0 },   // Right
         ];
         
-        let dir = random(directions);
-        let newX = this.x + dir.dx;
-        let newY = this.y + dir.dy;
-        
-        if (isWalkable(newX, newY)) {
-            this.x = newX;
-            this.y = newY;
+        // Shuffle directions for randomness
+        for (let i = directions.length - 1; i > 0; i--) {
+            let j = floor(random(i + 1));
+            [directions[i], directions[j]] = [directions[j], directions[i]];
         }
+        
+        // Try each direction until we find an unoccupied one
+        for (let dir of directions) {
+            let newX = this.x + dir.dx;
+            let newY = this.y + dir.dy;
+            
+            if (isWalkable(newX, newY) && !isOccupied(newX, newY)) {
+                clearOccupied(this.x, this.y);
+                this.x = newX;
+                this.y = newY;
+                setOccupied(this.x, this.y, this);
+                return;
+            }
+        }
+        // If all directions blocked, stay in place
+    }
+    
+    /**
+     * Try to move towards a target position, checking for collisions
+     * If preferred direction is blocked, tries alternatives (prioritizing left, then up)
+     */
+    tryMoveTowards(targetX, targetY) {
+        let dx = targetX - this.x;
+        let dy = targetY - this.y;
+        
+        // Determine preferred direction
+        let preferredX = this.x + (dx > 0 ? 1 : (dx < 0 ? -1 : 0));
+        let preferredY = this.y + (dy > 0 ? 1 : (dy < 0 ? -1 : 0));
+        
+        // Try preferred direction first
+        let newX = this.x;
+        let newY = this.y;
+        
+        if (abs(dx) > abs(dy)) {
+            // Prefer horizontal movement
+            if (!isOccupied(preferredX, this.y)) {
+                newX = preferredX;
+            } else {
+                // Try alternatives: prioritize left, then up
+                let moved = this.tryAlternativeMove(preferredX, this.y);
+                if (!moved) return; // Stay in place if all blocked
+                return;
+            }
+        } else if (dy !== 0) {
+            // Prefer vertical movement
+            if (!isOccupied(this.x, preferredY)) {
+                newY = preferredY;
+            } else {
+                // Try alternatives: prioritize left, then up
+                let moved = this.tryAlternativeMove(this.x, preferredY);
+                if (!moved) return; // Stay in place if all blocked
+                return;
+            }
+        } else if (dx !== 0) {
+            // Only horizontal option
+            if (!isOccupied(preferredX, this.y)) {
+                newX = preferredX;
+            } else {
+                // Try alternatives
+                let moved = this.tryAlternativeMove(preferredX, this.y);
+                if (!moved) return;
+                return;
+            }
+        } else {
+            // Already at target
+            return;
+        }
+        
+        // Update position if valid
+        if (newX !== this.x || newY !== this.y) {
+            clearOccupied(this.x, this.y);
+            this.x = constrain(newX, 0, GRID_SIZE - 1);
+            this.y = constrain(newY, 0, GRID_SIZE - 1);
+            setOccupied(this.x, this.y, this);
+        }
+    }
+    
+    /**
+     * Try to find an alternative move when preferred direction is blocked
+     * Prioritizes left, then up, then other directions
+     * Returns true if moved, false if all directions blocked
+     */
+    tryAlternativeMove(blockedX, blockedY) {
+        // Try alternatives in order: left, up, right, down
+        let alternatives = [
+            { x: this.x - 1, y: this.y },      // Left (prioritized)
+            { x: this.x, y: this.y - 1 },      // Up (prioritized)
+            { x: this.x + 1, y: this.y },      // Right
+            { x: this.x, y: this.y + 1 },      // Down
+        ];
+        
+        // Try each alternative
+        for (let alt of alternatives) {
+            if (isWalkable(alt.x, alt.y) && !isOccupied(alt.x, alt.y)) {
+                clearOccupied(this.x, this.y);
+                this.x = constrain(alt.x, 0, GRID_SIZE - 1);
+                this.y = constrain(alt.y, 0, GRID_SIZE - 1);
+                setOccupied(this.x, this.y, this);
+                return true;
+            }
+        }
+        return false; // All directions blocked
     }
     
     /**
@@ -257,10 +331,13 @@ class Meemop {
             // Special case: 1 food used for reproduction, survival is waived
             // Create offspring
             for (let i = 0; i < numOffspring; i++) {
-                let child = new Meemop(this.homeX, this.homeY, this.homeX, this.homeY, {
-                    ...this.traits  // Copy traits (for now)
-                });
-                offspring.push(child);
+                let spawnBurrow = findNearestAvailableBurrow(this.homeX, this.homeY);
+                if (spawnBurrow) {
+                    let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, {
+                        ...this.traits  // Copy traits (for now)
+                    });
+                    offspring.push(child);
+                }
             }
             this.food = 0;  // All food used for reproduction
         } else {
@@ -277,10 +354,13 @@ class Meemop {
             if (shouldReproduce) {
                 // Create offspring
                 for (let i = 0; i < numOffspring; i++) {
-                    let child = new Meemop(this.homeX, this.homeY, this.homeX, this.homeY, {
-                        ...this.traits  // Copy traits (for now)
-                    });
-                    offspring.push(child);
+                    let spawnBurrow = findNearestAvailableBurrow(this.homeX, this.homeY);
+                    if (spawnBurrow) {
+                        let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, {
+                            ...this.traits  // Copy traits (for now)
+                        });
+                        offspring.push(child);
+                    }
                 }
                 // Consume food used for reproduction (1 food per offspring)
                 this.food -= numOffspring;
@@ -298,6 +378,8 @@ class Meemop {
      */
     die() {
         this.isDead = true;
+        // Clear occupancy
+        clearOccupied(this.x, this.y);
         // Leave meat behind (if not at home)
         if (!this.isHome) {
             placeMeat(this.x, this.y);
@@ -382,6 +464,8 @@ function spawnMeemops(count) {
  * Clear all mee-mops
  */
 function clearMeemops() {
+    // Clear occupancy grid
+    clearOccupancyGrid();
     meemops = [];
 }
 

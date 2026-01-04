@@ -7,6 +7,12 @@ const TURNS_PER_CYCLE = 5;
 let isPlaying = false;
 let playSpeed = 500;  // Milliseconds between turns when playing
 
+// Turn order system
+let turnOrder = [];           // Array of mee-mop indices in current order
+let turnDirection = 1;         // 1 = forward, -1 = backward
+let currentTurnIndex = 0;      // Current position in turnOrder array
+let roundTripCount = 0;        // Tracks forward+backward completion
+
 // Settings
 let FOOD_PER_CYCLE = 20;  // Base food spawned per cycle (configurable)
 let FOOD_RANDOM_RANGE = 5;  // Random variation added to food spawn
@@ -48,9 +54,42 @@ function initSimulation() {
     clearMeemops();
     spawnMeemops(6);  // Start with 6 mee-mops
     
+    // Initialize turn order
+    initializeTurnOrder();
+    
     // Update UI
     updateStats();
     updatePlayButton();
+}
+
+/**
+ * Initialize the turn order with a random starting mee-mop
+ */
+function initializeTurnOrder() {
+    // Create array of indices for all living mee-mops
+    turnOrder = [];
+    for (let i = 0; i < meemops.length; i++) {
+        if (!meemops[i].isDead) {
+            turnOrder.push(i);
+        }
+    }
+    
+    // Shuffle the array
+    for (let i = turnOrder.length - 1; i > 0; i--) {
+        let j = floor(random(i + 1));
+        [turnOrder[i], turnOrder[j]] = [turnOrder[j], turnOrder[i]];
+    }
+    
+    // Pick random starting position
+    if (turnOrder.length > 0) {
+        currentTurnIndex = floor(random(turnOrder.length));
+    } else {
+        currentTurnIndex = 0;
+    }
+    
+    // Start in forward direction
+    turnDirection = 1;
+    roundTripCount = 0;
 }
 
 /**
@@ -73,12 +112,55 @@ function draw() {
 }
 
 /**
- * Advance one turn
+ * Advance one turn - all mee-mops move in order
  */
 function stepTurn() {
-    // Each mee-mop takes its turn
-    for (let meemop of meemops) {
-        meemop.takeTurn();
+    // Process all mee-mops in turn order
+    if (turnOrder.length > 0) {
+        // Process all mee-mops starting from currentTurnIndex in the current direction
+        let index = currentTurnIndex;
+        let lastProcessedIndex = index;
+        
+        // Process all mee-mops in order
+        for (let i = 0; i < turnOrder.length; i++) {
+            // Get current mee-mop index
+            let meemopIndex = turnOrder[index];
+            
+            // Make sure index is valid and mee-mop is alive
+            if (meemopIndex >= 0 && meemopIndex < meemops.length && meemops[meemopIndex] && !meemops[meemopIndex].isDead) {
+                meemops[meemopIndex].takeTurn();
+            }
+            
+            lastProcessedIndex = index;
+            
+            // Advance to next mee-mop in order
+            index += turnDirection;
+            
+            // Wrap around if we've reached the end (going forward)
+            if (index >= turnOrder.length) {
+                index = 0; // Wrap to beginning
+            } 
+            // Wrap around if we've reached the beginning (going backward)
+            else if (index < 0) {
+                index = turnOrder.length - 1; // Wrap to end
+            }
+        }
+        
+        // Update currentTurnIndex for next turn - start from where we ended
+        currentTurnIndex = lastProcessedIndex;
+        
+        // Check if we've completed a forward pass (ended at the last mee-mop)
+        if (turnDirection === 1 && lastProcessedIndex === turnOrder.length - 1) {
+            // Switch to backward direction for next turn
+            turnDirection = -1;
+            roundTripCount++;
+        } 
+        // Check if we've completed a backward pass (ended at the first mee-mop)
+        else if (turnDirection === -1 && lastProcessedIndex === 0) {
+            // Completed round trip - reset with new random starting mee-mop
+            roundTripCount++;
+            initializeTurnOrder();
+        }
     }
     
     currentTurn++;
@@ -96,10 +178,7 @@ function stepTurn() {
  */
 function completeCycle() {
     while (currentTurn <= TURNS_PER_CYCLE) {
-        for (let meemop of meemops) {
-            meemop.takeTurn();
-        }
-        currentTurn++;
+        stepTurn();
     }
     endCycle();
     updateStats();
@@ -122,6 +201,9 @@ function endCycle() {
     
     // Add offspring
     meemops.push(...allOffspring);
+    
+    // Rebuild turn order to include new mee-mops
+    initializeTurnOrder();
     
     // Spawn new food for next cycle
     spawnFood(FOOD_PER_CYCLE + floor(random(FOOD_RANDOM_RANGE)));
