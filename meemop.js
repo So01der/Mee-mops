@@ -235,14 +235,42 @@ class Meemop {
         // Consume food for survival
         this.food -= FOOD_NEEDED;
         
-        // Check for reproduction
-        if (this.food >= FOOD_NEEDED) {
-            // Create offspring
-            let child = new Meemop(this.homeX, this.homeY, this.homeX, this.homeY, {
-                ...this.traits  // Copy traits (for now)
-            });
-            offspring.push(child);
-            this.food -= FOOD_NEEDED;
+        // Check for reproduction based on remaining food
+        if (this.food >= 1) {
+            let shouldReproduce = false;
+            let numOffspring = 0;
+            
+            if (this.food === 1) {
+                // 1 food: 25% chance of reproducing
+                if (random() < 0.25) {
+                    shouldReproduce = true;
+                    numOffspring = 1;
+                }
+            } else if (this.food === 2) {
+                // 2 food: 100% chance, 1 offspring
+                shouldReproduce = true;
+                numOffspring = 1;
+            } else if (this.food === 3) {
+                // 3 food: 100% chance, 2 offspring
+                shouldReproduce = true;
+                numOffspring = 2;
+            } else {
+                // 4+ food: 100% chance, 3 offspring (max)
+                shouldReproduce = true;
+                numOffspring = 3;
+            }
+            
+            if (shouldReproduce) {
+                // Create offspring
+                for (let i = 0; i < numOffspring; i++) {
+                    let child = new Meemop(this.homeX, this.homeY, this.homeX, this.homeY, {
+                        ...this.traits  // Copy traits (for now)
+                    });
+                    offspring.push(child);
+                }
+                // Consume food used for reproduction (1 food per offspring)
+                this.food -= numOffspring;
+            }
         }
         
         // Reset for new cycle
