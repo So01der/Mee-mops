@@ -289,14 +289,16 @@ class Meemop {
     
     /**
      * End of cycle - check survival and reproduction
+     * @param {number} currentCycle - Current cycle number
+     * @param {number} currentTurn - Current turn number
      * Returns array of offspring (or empty array)
      */
-    endCycle() {
+    endCycle(currentCycle, currentTurn) {
         let offspring = [];
         
         // If not home, die
         if (!this.isHome) {
-            this.die();
+            this.die(currentCycle, currentTurn);
             return offspring;
         }
         
@@ -343,7 +345,7 @@ class Meemop {
         } else {
             // Normal case: need FOOD_NEEDED for survival
             if (this.food < FOOD_NEEDED) {
-                this.die();
+                this.die(currentCycle, currentTurn);
                 return offspring;
             }
             
@@ -375,14 +377,16 @@ class Meemop {
     
     /**
      * This mee-mop dies
+     * @param {number} currentCycle - Current cycle number when dying
+     * @param {number} currentTurn - Current turn number when dying
      */
-    die() {
+    die(currentCycle, currentTurn) {
         this.isDead = true;
         // Clear occupancy
         clearOccupied(this.x, this.y);
         // Leave meat behind (if not at home)
         if (!this.isHome) {
-            placeMeat(this.x, this.y);
+            placeMeat(this.x, this.y, currentCycle, currentTurn);
         }
     }
     

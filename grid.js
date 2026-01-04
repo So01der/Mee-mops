@@ -115,11 +115,37 @@ function removeFood(x, y) {
 
 /**
  * Place meat at a position (when a mee-mop dies)
+ * @param {number} x - X coordinate
+ * @param {number} y - Y coordinate
+ * @param {number} cyclePlaced - Cycle number when meat was placed
+ * @param {number} turnPlaced - Turn number when meat was placed
  */
-function placeMeat(x, y) {
+function placeMeat(x, y, cyclePlaced, turnPlaced) {
     if (grid[x][y] === TILE_EMPTY) {
         grid[x][y] = TILE_MEAT;
-        foodPositions.push({ x: x, y: y, isMeat: true });
+        foodPositions.push({ x: x, y: y, isMeat: true, cyclePlaced: cyclePlaced, turnPlaced: turnPlaced });
+    }
+}
+
+/**
+ * Decompose meat that is older than 1 cycle
+ * @param {number} currentCycle - Current cycle number
+ * @param {number} currentTurn - Current turn number
+ */
+function decomposeMeat(currentCycle, currentTurn) {
+    // Find and remove meat that is older than 1 cycle
+    for (let i = foodPositions.length - 1; i >= 0; i--) {
+        let food = foodPositions[i];
+        if (food.isMeat && food.cyclePlaced !== undefined) {
+            // Meat decomposes after 1 cycle
+            // If placed during cycle N, it's available during cycle N+1, decomposes at start of cycle N+2
+            // Meat placed at end of cycle N decomposes at start of cycle N+2 (after cycle N+1 completes)
+            if (currentCycle >= food.cyclePlaced + 2) {
+                // Remove the meat
+                grid[food.x][food.y] = TILE_EMPTY;
+                foodPositions.splice(i, 1);
+            }
+        }
     }
 }
 

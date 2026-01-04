@@ -116,6 +116,9 @@ function draw() {
  * Advance one turn - all mee-mops move in order
  */
 function stepTurn() {
+    // Decompose old meat (meat older than 1 turn)
+    decomposeMeat(currentCycle, currentTurn);
+    
     // Process all mee-mops in turn order
     if (turnOrder.length > 0) {
         // Process all mee-mops starting from currentTurnIndex in the current direction
@@ -191,9 +194,9 @@ function completeCycle() {
 function endCycle() {
     let allOffspring = [];
     
-    // Process each mee-mop
+    // Process each mee-mop (pass currentCycle and currentTurn for meat placement tracking)
     for (let meemop of meemops) {
-        let offspring = meemop.endCycle();
+        let offspring = meemop.endCycle(currentCycle, currentTurn);
         allOffspring.push(...offspring);
     }
     
