@@ -43,15 +43,15 @@ function initGrid() {
         }
     }
     
-    // Place burrows on edges (not corners)
+    // Place burrows on all edge squares
     // Top and bottom edges
-    for (let x = 2; x < GRID_SIZE - 2; x += 4) {
+    for (let x = 0; x < GRID_SIZE; x++) {
         setBurrow(x, 0);                    // Top edge
         setBurrow(x, GRID_SIZE - 1);        // Bottom edge
     }
     
     // Left and right edges
-    for (let y = 2; y < GRID_SIZE - 2; y += 4) {
+    for (let y = 0; y < GRID_SIZE; y++) {
         setBurrow(0, y);                    // Left edge
         setBurrow(GRID_SIZE - 1, y);        // Right edge
     }
@@ -65,7 +65,10 @@ function initGrid() {
  */
 function setBurrow(x, y) {
     grid[x][y] = TILE_BURROW;
-    burrows.push({ x: x, y: y });
+    // Only add to burrows array if not already present (avoid duplicates for corners)
+    if (!burrows.some(b => b.x === x && b.y === y)) {
+        burrows.push({ x: x, y: y });
+    }
 }
 
 /**
@@ -155,20 +158,11 @@ function drawGrid() {
                 noStroke();
                 rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
             }
-            // Burrow
+            // Burrow - just brown square
             else if (tile === TILE_BURROW) {
-                // Background
-                fill((x + y) % 2 === 0 ? COLOR_EMPTY : COLOR_EMPTY_ALT);
+                fill(COLOR_BURROW);
                 noStroke();
                 rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
-                
-                // Burrow hole
-                fill(COLOR_BURROW);
-                ellipse(screenX + CELL_SIZE/2, screenY + CELL_SIZE/2, CELL_SIZE * 0.7, CELL_SIZE * 0.5);
-                
-                // Darker inner hole
-                fill(40, 25, 10);
-                ellipse(screenX + CELL_SIZE/2, screenY + CELL_SIZE/2, CELL_SIZE * 0.4, CELL_SIZE * 0.25);
             }
             // Food (plant)
             else if (tile === TILE_FOOD) {
