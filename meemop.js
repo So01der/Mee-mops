@@ -99,29 +99,17 @@ class Meemop {
      * Move towards home burrow
      */
     moveTowardsHome() {
-        let dx = this.homeX - this.x;
-        let dy = this.homeY - this.y;
-        
-        // Move one step towards home
-        if (abs(dx) > abs(dy)) {
-            this.x += dx > 0 ? 1 : -1;
-        } else if (dy !== 0) {
-            this.y += dy > 0 ? 1 : -1;
-        }
-    }
-    
-    /**
-     * Search for food - move towards nearest food or wander
-     */
-    searchForFood() {
-        // Find nearest food
-        let nearest = this.findNearestFood();
-        
-        if (nearest) {
-            // Move towards food
-            let dx = nearest.x - this.x;
-            let dy = nearest.y - this.y;
+        // Move 2 steps towards home
+        for (let step = 0; step < 2; step++) {
+            // Check if already at home
+            if (this.x === this.homeX && this.y === this.homeY) {
+                break;
+            }
             
+            let dx = this.homeX - this.x;
+            let dy = this.homeY - this.y;
+            
+            // Move one step towards home
             if (abs(dx) > abs(dy)) {
                 this.x += dx > 0 ? 1 : -1;
             } else if (dy !== 0) {
@@ -129,14 +117,43 @@ class Meemop {
             } else if (dx !== 0) {
                 this.x += dx > 0 ? 1 : -1;
             }
-        } else {
-            // Wander randomly
-            this.wander();
+            
+            // Keep within bounds
+            this.x = constrain(this.x, 0, GRID_SIZE - 1);
+            this.y = constrain(this.y, 0, GRID_SIZE - 1);
         }
-        
-        // Keep within bounds
-        this.x = constrain(this.x, 0, GRID_SIZE - 1);
-        this.y = constrain(this.y, 0, GRID_SIZE - 1);
+    }
+    
+    /**
+     * Search for food - move towards nearest food or wander
+     */
+    searchForFood() {
+        // Move 2 steps
+        for (let step = 0; step < 2; step++) {
+            // Find nearest food (recalculate each step)
+            let nearest = this.findNearestFood();
+            
+            if (nearest) {
+                // Move towards food
+                let dx = nearest.x - this.x;
+                let dy = nearest.y - this.y;
+                
+                if (abs(dx) > abs(dy)) {
+                    this.x += dx > 0 ? 1 : -1;
+                } else if (dy !== 0) {
+                    this.y += dy > 0 ? 1 : -1;
+                } else if (dx !== 0) {
+                    this.x += dx > 0 ? 1 : -1;
+                }
+            } else {
+                // Wander randomly
+                this.wander();
+            }
+            
+            // Keep within bounds
+            this.x = constrain(this.x, 0, GRID_SIZE - 1);
+            this.y = constrain(this.y, 0, GRID_SIZE - 1);
+        }
     }
     
     /**
