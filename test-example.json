@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "name": "simple-survival-test",
+    "description": "A simple test to verify a mee-mop can survive one cycle",
+    "created": "2026-01-05",
+    "version": 1,
+    "skip": false,
+    "needsRerecord": false
+  },
+  "setup": {
+    "seed": 12345,
+    "turnsPerCycle": 5,
+    "targetCycles": 1,
+    "gridSize": 16,
+    "meemops": [
+      {
+        "id": "m0",
+        "x": 0,
+        "y": 1,
+        "homeX": 0,
+        "homeY": 1,
+        "traits": {
+          "diet": -1,
+          "speed": 0,
+          "greed": 0,
+          "sense": 0,
+          "strength": 0,
+          "fertility": 0,
+          "immunity": 0
+        },
+        "binaryTraits": {}
+      }
+    ],
+    "food": [
+      { "x": 2, "y": 2 }
+    ],
+    "meat": [],
+    "rocks": []
+  },
+  "steps": [],
+  "cycleSummaries": [
+    {
+      "afterCycle": 1,
+      "totalAlive": 1,
+      "totalDead": 0,
+      "reproductions": 0
+    }
+  ]
+}
+

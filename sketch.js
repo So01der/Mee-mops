@@ -145,6 +145,11 @@ function initializeTurnOrder() {
  * p5.js draw - runs every frame
  */
 function draw() {
+    // Skip rendering in headless mode (for test execution)
+    if (typeof headlessMode !== 'undefined' && headlessMode) {
+        return;
+    }
+    
     // Clear background
     background(30);
     
@@ -307,6 +312,11 @@ function stepTurn() {
         }
     }
     
+    // Capture step for test recording (after all mee-mops have moved)
+    if (typeof captureStep === 'function') {
+        captureStep(currentCycle, currentTurn);
+    }
+    
     // STEP 2: Start animation playback
     if (animationQueue.length > 0) {
         isPlayingAnimation = true;
@@ -409,9 +419,9 @@ function endCycle() {
     // Spawn new food for next cycle
     spawnFood(FOOD_PER_CYCLE + randomInt(0, FOOD_RANDOM_RANGE - 1));
     
-    // Capture outcome for test recording (before advancing cycle)
-    if (typeof captureOutcome === 'function') {
-        captureOutcome(currentCycle, reproductionCount);
+    // Capture cycle summary for test recording (before advancing cycle)
+    if (typeof captureCycleSummary === 'function') {
+        captureCycleSummary(currentCycle, reproductionCount);
     }
     
     // Advance cycle

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Runner Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #e0e0e0;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .panel {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #444;
+        }
+        h1, h2 {
+            margin-top: 0;
+            color: #4a9eff;
+        }
+        button {
+            background: #4a9eff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #3a8eef;
+        }
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+        textarea {
+            width: 100%;
+            min-height: 200px;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            border: 1px solid #444;
+            border-radius: 4px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            box-sizing: border-box;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .result.pass {
+            background: #1a4a1a;
+            border: 1px solid #2a6a2a;
+            color: #90ee90;
+        }
+        .result.fail {
+            background: #4a1a1a;
+            border: 1px solid #6a2a2a;
+            color: #ee9090;
+        }
+        .result.info {
+            background: #2a2a3a;
+            border: 1px solid #444;
+            color: #e0e0e0;
+        }
+        .file-input {
+            margin: 10px 0;
+        }
+        .file-input input {
+            color: #e0e0e0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Test Runner Demo</h1>
+    <p>This page allows you to test the test runner functionality. Make sure the main simulation page is loaded first (or load all scripts here).</p>
+    
+    <div class="container">
+        <div class="panel">
+            <h2>Load Test</h2>
+            <div class="file-input">
+                <input type="file" id="test-file-input" accept=".json,.md" />
+                <button onclick="loadTestFromFile()">Load from File</button>
+            </div>
+            <p>Or paste test JSON:</p>
+            <textarea id="test-input" placeholder='Paste test JSON here...'></textarea>
+            <button onclick="loadTestFromText()">Load from Text</button>
+            <button onclick="loadExampleTest()">Load Example Test</button>
+        </div>
+        
+        <div class="panel">
+            <h2>Run Test</h2>
+            <button onclick="runLoadedTest()" id="run-btn" disabled>Run Test</button>
+            <button onclick="initializeTest()" id="init-btn" disabled>Initialize Only</button>
+            <button onclick="runHeadless()" id="headless-btn" disabled>Run Headless Cycles</button>
+            
+            <div id="result"></div>
+        </div>
+    </div>
+    
+    <script>
+        // Store loaded test data
+        let loadedTestData = null;
+        
+        // Load test from file
+        function loadTestFromFile() {
+            const input = document.getElementById('test-file-input');
+            const file = input.files[0];
+            if (!file) {
+                alert('Please select a file');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('test-input').value = e.target.result;
+                loadTestFromText();
+            };
+            reader.readAsText(file);
+        }
+        
+        // Load test from textarea
+        function loadTestFromText() {
+            const text = document.getElementById('test-input').value;
+            if (!text.trim()) {
+                alert('Please enter test JSON');
+                return;
+            }
+            
+            try {
+                loadedTestData = loadTest(text);
+                if (loadedTestData) {
+                    document.getElementById('result').innerHTML = 
+                        '<div class="result info">✅ Test loaded: ' + loadedTestData.meta.name + '<br>' +
+                        'Description: ' + loadedTestData.meta.description + '</div>';
+                    document.getElementById('run-btn').disabled = false;
+                    document.getElementById('init-btn').disabled = false;
+                    document.getElementById('headless-btn').disabled = false;
+                } else {
+                    document.getElementById('result').innerHTML = 
+                        '<div class="result fail">❌ Failed to load test</div>';
+                }
+            } catch (error) {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result fail">❌ Error: ' + error.message + '</div>';
+            }
+        }
+        
+        // Load example test
+        function loadExampleTest() {
+            // Try fetch first, but if it fails (CORS), use embedded example
+            fetch('test-example.json')
+                .then(response => response.text())
+                .then(text => {
+                    document.getElementById('test-input').value = text;
+                    loadTestFromText();
+                })
+                .catch(error => {
+                    // CORS error - load embedded example instead
+                    const exampleTest = `{
+  "meta": {
+    "name": "simple-survival-test",
+    "description": "A simple test to verify a mee-mop can survive one cycle",
+    "created": "2026-01-05",
+    "version": 1,
+    "skip": false,
+    "needsRerecord": false
+  },
+  "setup": {
+    "seed": 12345,
+    "turnsPerCycle": 5,
+    "targetCycles": 1,
+    "gridSize": 16,
+    "meemops": [{
+      "id": "m0",
+      "x": 0,
+      "y": 1,
+      "homeX": 0,
+      "homeY": 1,
+      "traits": {
+        "diet": -1,
+        "speed": 0,
+        "greed": 0,
+        "sense": 0,
+        "strength": 0,
+        "fertility": 0,
+        "immunity": 0
+      },
+      "binaryTraits": {}
+    }],
+    "food": [{"x": 2, "y": 2}],
+    "meat": [],
+    "rocks": []
+  },
+  "steps": [],
+  "cycleSummaries": [{
+    "afterCycle": 1,
+    "totalAlive": 1,
+    "totalDead": 0,
+    "reproductions": 0
+  }]
+}`;
+                    document.getElementById('test-input').value = exampleTest;
+                    loadTestFromText();
+                    document.getElementById('result').innerHTML = 
+                        '<div class="result info">⚠️ Using embedded example (CORS blocked file access). Use a local server for file loading.</div>';
+                });
+        }
+        
+        // Initialize test setup
+        function initializeTest() {
+            if (!loadedTestData) {
+                alert('No test loaded');
+                return;
+            }
+            
+            try {
+                initializeFromSetup(loadedTestData.setup);
+                document.getElementById('result').innerHTML = 
+                    '<div class="result info">✅ Simulation initialized<br>' +
+                    'Cycle: ' + currentCycle + ', Turn: ' + currentTurn + '<br>' +
+                    'Mee-mops: ' + meemops.length + '<br>' +
+                    'Food: ' + foodPositions.length + '<br>' +
+                    'Seed: ' + getSeed() + '</div>';
+            } catch (error) {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result fail">❌ Error: ' + error.message + '<br>' + error.stack + '</div>';
+            }
+        }
+        
+        // Run headless cycles
+        function runHeadless() {
+            if (!loadedTestData) {
+                alert('No test loaded');
+                return;
+            }
+            
+            const cycles = prompt('How many cycles to run?', '1');
+            if (!cycles) return;
+            
+            try {
+                const finalState = runHeadlessCycles(parseInt(cycles));
+                document.getElementById('result').innerHTML = 
+                    '<div class="result info">✅ Headless run complete<br>' +
+                    'Final Cycle: ' + finalState.cycle + ', Turn: ' + finalState.turn + '<br>' +
+                    'Total Alive: ' + finalState.totalAlive + '<br>' +
+                    'Total Dead: ' + finalState.totalDead + '<br>' +
+                    'Mee-mops: ' + finalState.meemops.length + '<br>' +
+                    'Food: ' + finalState.food.length + '<br>' +
+                    'Meat: ' + finalState.meat.length + '</div>';
+            } catch (error) {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result fail">❌ Error: ' + error.message + '<br>' + error.stack + '</div>';
+            }
+        }
+        
+        // Run complete test
+        function runLoadedTest() {
+            if (!loadedTestData) {
+                alert('No test loaded');
+                return;
+            }
+            
+            document.getElementById('run-btn').disabled = true;
+            document.getElementById('result').innerHTML = 
+                '<div class="result info">⏳ Running test...</div>';
+            
+            try {
+                const result = runTest(loadedTestData);
+                
+                let resultHtml = '';
+                if (result.passed) {
+                    if (result.skipped) {
+                        resultHtml = '<div class="result info">⏭️ Test SKIPPED: ' + result.testName + '</div>';
+                    } else if (result.needsRerecord) {
+                        resultHtml = '<div class="result info">⚠️ Test NEEDS RE-RECORD: ' + result.testName + '</div>';
+                    } else {
+                        resultHtml = '<div class="result pass">✅ Test PASSED: ' + result.testName + '</div>';
+                        if (result.actualState) {
+                            resultHtml += '<div class="result info">Final State:<br>' +
+                                'Cycle: ' + result.actualState.cycle + ', Turn: ' + result.actualState.turn + '<br>' +
+                                'Alive: ' + result.actualState.totalAlive + ', Dead: ' + result.actualState.totalDead + '</div>';
+                        }
+                    }
+                } else {
+                    resultHtml = '<div class="result fail">❌ Test FAILED: ' + result.testName + '</div>';
+                    if (result.error) {
+                        resultHtml += '<div class="result fail">Error: ' + result.error + '</div>';
+                        if (result.stack) {
+                            resultHtml += '<div class="result fail">Stack: ' + result.stack + '</div>';
+                        }
+                    }
+                    if (result.differences && result.differences.length > 0) {
+                        resultHtml += '<div class="result fail">Differences:<br>' + 
+                            JSON.stringify(result.differences, null, 2) + '</div>';
+                    }
+                }
+                
+                document.getElementById('result').innerHTML = resultHtml;
+            } catch (error) {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result fail">❌ Error: ' + error.message + '<br>' + error.stack + '</div>';
+            } finally {
+                document.getElementById('run-btn').disabled = false;
+            }
+        }
+    </script>
+    
+    <!-- Load all required scripts -->
+    <script src="random.js"></script>
+    <script src="grid.js"></script>
+    <script src="meemop.js"></script>
+    <script src="map-editor.js"></script>
+    <script src="test-recorder.js"></script>
+    <script src="test-runner.js"></script>
+    <script src="sketch.js"></script>
+</body>
+</html>
+

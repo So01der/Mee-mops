@@ -4,6 +4,7 @@
 let isRecording = false;
 let recordingData = null;
 let recordingStartState = null;
+let meemopIdMap = new Map(); // Map from mee-mop objects to their IDs
 
 /**
  * Start recording a test run
@@ -25,12 +26,25 @@ function startRecording() {
     // Capture initial state snapshot
     recordingStartState = captureInitialState();
     
+    // Initialize mee-mop ID mapping
+    meemopIdMap.clear();
+    for (let i = 0; i < meemops.length; i++) {
+        let m = meemops[i];
+        if (!m.isDead && !m.isDying) {
+            meemopIdMap.set(m, recordingStartState.meemops[i].id);
+        }
+    }
+    
     // Initialize recording data
     recordingData = {
         startCycle: currentCycle,
         startTurn: currentTurn,
-        expectedOutcomes: []
+        steps: [],
+        cycleSummaries: []
     };
+    
+    // Capture initial step (before any turns)
+    captureStep(currentCycle, currentTurn);
     
     // Update UI
     updateRecordingUI();
@@ -52,12 +66,14 @@ function stopRecording() {
     // Finalize recording data
     let finalData = {
         startState: recordingStartState,
-        outcomes: recordingData.expectedOutcomes
+        steps: recordingData.steps,
+        cycleSummaries: recordingData.cycleSummaries
     };
     
     // Clear recording state
     recordingData = null;
     recordingStartState = null;
+    meemopIdMap.clear();
     
     // Update UI
     updateRecordingUI();
@@ -116,76 +132,132 @@ function captureInitialState() {
         targetCycles: getTargetCycles(),
         gridSize: GRID_SIZE,
         meemops: meemopsData,
-        food: foodData,
+        food: foodData.filter(f => !f.isMeat),
         meat: foodData.filter(f => f.isMeat),
         rocks: rockData
     };
 }
 
 /**
- * Capture outcome snapshot at end of cycle
- * Called from endCycle() in sketch.js
- * @param {number} cycleNumber - The cycle that just ended
- * @param {number} reproductionCount - Number of reproductions that occurred (passed from endCycle)
+ * Capture step snapshot after each turn
+ * Called from stepTurn() in sketch.js
+ * @param {number} cycleNumber - Current cycle number
+ * @param {number} turnNumber - Current turn number
  */
-function captureOutcome(cycleNumber, reproductionCount = 0) {
+function captureStep(cycleNumber, turnNumber) {
     if (!isRecording || !recordingData) return;
     
     // Gather current mee-mop states
     let meemopsData = [];
+    let events = [];
+    
+    for (let m of meemops) {
+        if (m.isDead || m.isDying) {
+            // Dead mee-mops are not included in step data
+            // Their death is recorded as an event
+            continue;
+        }
+        
+        // Get ID for this mee-mop
+        let id = meemopIdMap.get(m);
+        if (!id) {
+            // New mee-mop (offspring) - assign new ID
+            let nextId = recordingStartState.meemops.length + recordingData.steps.reduce((count, step) => {
+                return count + (step.events ? step.events.filter(e => e.type === 'reproduction').length : 0);
+            }, 0);
+            id = `m${nextId}`;
+            meemopIdMap.set(m, id);
+        }
+        
+        meemopsData.push({
+            id: id,
+            x: m.x,
+            y: m.y,
+            food: m.food,
+            isHome: m.isHome,
+            isDead: false
+        });
+    }
+    
+    // Gather current food positions
+    let foodData = [];
+    let meatData = [];
+    for (let food of foodPositions) {
+        if (food.animating || food.pendingCollection) continue;
+        if (food.isMeat) {
+            meatData.push({ x: food.x, y: food.y });
+        } else {
+            foodData.push({ x: food.x, y: food.y });
+        }
+    }
+    
+    // Create step object
+    let step = {
+        cycle: cycleNumber,
+        turn: turnNumber,
+        meemops: meemopsData,
+        food: foodData,
+        meat: meatData,
+        events: events // Events will be populated by event tracking functions
+    };
+    
+    // Add to recording data
+    recordingData.steps.push(step);
+    
+    // Update UI
+    updateRecordingUI();
+}
+
+/**
+ * Record an event during a step (death, reproduction, food collection, etc.)
+ * @param {string} eventType - Type of event: 'death', 'reproduction', 'foodCollected', etc.
+ * @param {Object} eventData - Event-specific data
+ */
+function recordEvent(eventType, eventData) {
+    if (!isRecording || !recordingData || recordingData.steps.length === 0) return;
+    
+    let currentStep = recordingData.steps[recordingData.steps.length - 1];
+    if (!currentStep.events) {
+        currentStep.events = [];
+    }
+    
+    currentStep.events.push({
+        type: eventType,
+        ...eventData
+    });
+}
+
+/**
+ * Capture cycle summary at end of cycle
+ * Called from endCycle() in sketch.js
+ * @param {number} cycleNumber - The cycle that just ended
+ * @param {number} reproductionCount - Number of reproductions that occurred
+ */
+function captureCycleSummary(cycleNumber, reproductionCount = 0) {
+    if (!isRecording || !recordingData) return;
+    
+    // Count alive and dead mee-mops
     let totalAlive = 0;
     let totalDead = 0;
     
-    // Create a map of mee-mops by their position in the initial state
-    // We'll assign IDs based on their order, trying to match with initial state where possible
-    // For new mee-mops (offspring), we'll assign new IDs
-    let nextId = recordingStartState ? recordingStartState.meemops.length : 0;
-    
-    for (let i = 0; i < meemops.length; i++) {
-        let m = meemops[i];
-        
+    for (let m of meemops) {
         if (m.isDead || m.isDying) {
             totalDead++;
         } else {
             totalAlive++;
-            
-            // Try to match with initial state mee-mop by position and traits
-            // This is approximate - for exact matching, we'd need persistent IDs
-            let id = `m${i}`;
-            
-            // If we have initial state, try to find matching mee-mop
-            if (recordingStartState && i < recordingStartState.meemops.length) {
-                id = recordingStartState.meemops[i].id;
-            } else {
-                // New mee-mop (offspring) - assign new ID
-                id = `m${nextId++}`;
-            }
-            
-            meemopsData.push({
-                id: id,
-                alive: true,
-                food: m.food,
-                isHome: m.isHome,
-                x: m.x,
-                y: m.y
-            });
         }
     }
     
-    // Use reproduction count passed from endCycle
-    let reproductions = reproductionCount || 0;
-    
-    // Create outcome object
-    let outcome = {
+    // Create cycle summary
+    let summary = {
         afterCycle: cycleNumber,
-        meemops: meemopsData,
         totalAlive: totalAlive,
         totalDead: totalDead,
-        reproductions: reproductions
+        reproductions: reproductionCount
     };
     
     // Add to recording data
-    recordingData.expectedOutcomes.push(outcome);
+    recordingData.cycleSummaries.push(summary);
     
     // Update UI
     updateRecordingUI();
@@ -213,7 +285,7 @@ function updateRecordingUI() {
     let statusDiv = document.getElementById('recording-status');
     if (statusDiv) {
         if (isRecording) {
-            let outcomesCount = recordingData ? recordingData.expectedOutcomes.length : 0;
+            let stepsCount = recordingData ? recordingData.steps.length : 0;
             let cycleNum = (typeof currentCycle !== 'undefined') ? currentCycle : '?';
             let turnNum = (typeof currentTurn !== 'undefined') ? currentTurn : '?';
             statusDiv.innerHTML = `
@@ -222,7 +294,7 @@ function updateRecordingUI() {
                     Recording: Cycle ${cycleNum}, Turn ${turnNum}
                 </div>
                 <div style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">
-                    Outcomes captured: ${outcomesCount}
+                    Steps captured: ${stepsCount}
                 </div>
             `;
             statusDiv.style.display = 'block';
@@ -247,14 +319,14 @@ function updateRecordingUI() {
 }
 
 /**
- * Export test as markdown file with embedded JSON
+ * Export test as JSON file
  */
 function exportTest() {
     // If not currently recording, check if we have recording data
     if (!isRecording) {
         if (!recordingData || !recordingStartState) {
             // No recording data - prompt user to start recording first
-            if (!confirm('No recording data found. Would you like to export current state as a test setup (without outcomes)?')) {
+            if (!confirm('No recording data found. Would you like to export current state as a test setup (without steps)?')) {
                 return;
             }
             // Use current state as setup
@@ -262,7 +334,8 @@ function exportTest() {
             recordingData = {
                 startCycle: (typeof currentCycle !== 'undefined') ? currentCycle : 1,
                 startTurn: (typeof currentTurn !== 'undefined') ? currentTurn : 1,
-                expectedOutcomes: []
+                steps: [],
+                cycleSummaries: []
             };
         }
     }
@@ -292,6 +365,7 @@ function exportTest() {
             seed: recordingStartState.seed,
             turnsPerCycle: recordingStartState.turnsPerCycle,
             targetCycles: recordingStartState.targetCycles || 1,
+            gridSize: recordingStartState.gridSize,
             meemops: recordingStartState.meemops.map(m => ({
                 id: m.id,
                 x: m.x,
@@ -301,21 +375,22 @@ function exportTest() {
                 traits: m.traits,
                 binaryTraits: m.binaryTraits
             })),
-            food: recordingStartState.food.filter(f => !f.isMeat).map(f => ({ x: f.x, y: f.y })),
+            food: recordingStartState.food.map(f => ({ x: f.x, y: f.y })),
             meat: recordingStartState.meat ? recordingStartState.meat.map(m => ({ x: m.x, y: m.y })) : []
         },
-        expectedOutcomes: recordingData ? recordingData.expectedOutcomes : []
+        steps: recordingData ? recordingData.steps : [],
+        cycleSummaries: recordingData ? recordingData.cycleSummaries : []
     };
     
-    // Generate markdown content
-    let markdown = generateTestMarkdown(testName, description || 'Test case for mee-mop behavior', testJson);
+    // Export as JSON
+    let jsonString = JSON.stringify(testJson, null, 2);
     
     // Create download link
-    let blob = new Blob([markdown], { type: 'text/markdown' });
+    let blob = new Blob([jsonString], { type: 'application/json' });
     let url = URL.createObjectURL(blob);
     let a = document.createElement('a');
     a.href = url;
-    a.download = testName + '.md';
+    a.download = testName + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -328,98 +403,3 @@ function exportTest() {
     
     console.log('Test exported:', testName);
 }
-
-/**
- * Generate markdown content for test file
- */
-function generateTestMarkdown(name, description, testJson) {
-    // Format test name for display
-    let displayName = name.split('-').map(word => 
-        word.charAt(0).toUpperCase() + word.slice(1)
-    ).join(' ');
-    
-    let markdown = `# Test: ${displayName}\n\n`;
-    markdown += `## What We're Testing\n\n`;
-    markdown += `${description}\n\n`;
-    markdown += `## Setup\n\n`;
-    
-    // Add setup details
-    markdown += `- **Seed**: ${testJson.setup.seed}\n`;
-    markdown += `- **Turns per Cycle**: ${testJson.setup.turnsPerCycle}\n`;
-    markdown += `- **Target Cycles**: ${testJson.setup.targetCycles}\n`;
-    markdown += `- **Grid Size**: ${testJson.setup.gridSize || GRID_SIZE}\n`;
-    markdown += `- **Initial Mee-mops**: ${testJson.setup.meemops.length}\n`;
-    markdown += `- **Initial Food**: ${testJson.setup.food.length}\n`;
-    markdown += `- **Initial Meat**: ${testJson.setup.meat ? testJson.setup.meat.length : 0}\n\n`;
-    
-    // Add mee-mop details
-    if (testJson.setup.meemops.length > 0) {
-        markdown += `### Mee-mops\n\n`;
-        for (let m of testJson.setup.meemops) {
-            markdown += `- **${m.id}**: Position (${m.x}, ${m.y}), Home (${m.homeX}, ${m.homeY})`;
-            let traitList = [];
-            for (let [trait, value] of Object.entries(m.traits)) {
-                if (value !== 0) {
-                    traitList.push(`${trait}: ${value > 0 ? '+' : ''}${value}`);
-                }
-            }
-            for (let [trait, value] of Object.entries(m.binaryTraits)) {
-                if (value) {
-                    traitList.push(trait);
-                }
-            }
-            if (traitList.length > 0) {
-                markdown += `, Traits: ${traitList.join(', ')}`;
-            }
-            markdown += `\n`;
-        }
-        markdown += `\n`;
-    }
-    
-    // Add food details
-    if (testJson.setup.food.length > 0) {
-        markdown += `### Food Positions\n\n`;
-        for (let f of testJson.setup.food) {
-            markdown += `- Plant food at (${f.x}, ${f.y})\n`;
-        }
-        markdown += `\n`;
-    }
-    
-    if (testJson.setup.meat && testJson.setup.meat.length > 0) {
-        markdown += `### Meat Positions\n\n`;
-        for (let m of testJson.setup.meat) {
-            markdown += `- Meat at (${m.x}, ${m.y})\n`;
-        }
-        markdown += `\n`;
-    }
-    
-    markdown += `## Expected Behavior\n\n`;
-    markdown += `After ${testJson.setup.targetCycles} cycle(s), the following outcomes are expected:\n\n`;
-    
-    if (testJson.expectedOutcomes.length === 0) {
-        markdown += `*No outcomes recorded yet. Run the simulation and capture outcomes.*\n\n`;
-    } else {
-        for (let outcome of testJson.expectedOutcomes) {
-            markdown += `### After Cycle ${outcome.afterCycle}\n\n`;
-            markdown += `- **Total Alive**: ${outcome.totalAlive}\n`;
-            markdown += `- **Total Dead**: ${outcome.totalDead}\n`;
-            markdown += `- **Reproductions**: ${outcome.reproductions}\n\n`;
-            
-            if (outcome.meemops.length > 0) {
-                markdown += `**Mee-mop States:**\n\n`;
-                for (let m of outcome.meemops) {
-                    markdown += `- **${m.id}**: Alive: ${m.alive}, Food: ${m.food}, At Home: ${m.isHome}, Position: (${m.x}, ${m.y})\n`;
-                }
-                markdown += `\n`;
-            }
-        }
-    }
-    
-    markdown += `## Recording\n\n`;
-    markdown += `\`\`\`json\n`;
-    markdown += JSON.stringify(testJson, null, 2);
-    markdown += `\n\`\`\`\n`;
-    
-    return markdown;
-}
-
