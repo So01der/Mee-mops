@@ -131,6 +131,10 @@ function captureInitialState() {
         turnsPerCycle: TURNS_PER_CYCLE,
         targetCycles: getTargetCycles(),
         gridSize: GRID_SIZE,
+        // Save turn order state for deterministic replay
+        turnOrder: turnOrder ? [...turnOrder] : [],
+        turnDirection: turnDirection || 1,
+        currentTurnIndex: currentTurnIndex || 0,
         meemops: meemopsData,
         food: foodData.filter(f => !f.isMeat),
         meat: foodData.filter(f => f.isMeat),
@@ -366,6 +370,10 @@ function exportTest() {
             turnsPerCycle: recordingStartState.turnsPerCycle,
             targetCycles: recordingStartState.targetCycles || 1,
             gridSize: recordingStartState.gridSize,
+            // Include turn order for deterministic replay
+            turnOrder: recordingStartState.turnOrder || [],
+            turnDirection: recordingStartState.turnDirection || 1,
+            currentTurnIndex: recordingStartState.currentTurnIndex || 0,
             meemops: recordingStartState.meemops.map(m => ({
                 id: m.id,
                 x: m.x,

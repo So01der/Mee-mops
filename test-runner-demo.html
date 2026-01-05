@@ -166,7 +166,7 @@
         // Load example test
         function loadExampleTest() {
             // Try fetch first, but if it fails (CORS), use embedded example
-            fetch('test-example.json')
+            fetch('tests/test-example.json')
                 .then(response => response.text())
                 .then(text => {
                     document.getElementById('test-input').value = text;

@@ -1,0 +1,217 @@
+{
+  "meta": {
+    "name": "Speed-test1",
+    "description": "Test for speed",
+    "created": "2026-01-05",
+    "version": 1,
+    "skip": false,
+    "needsRerecord": false
+  },
+  "setup": {
+    "seed": 273022161466,
+    "turnsPerCycle": 5,
+    "targetCycles": 1,
+    "gridSize": 16,
+    "turnOrder": [
+      0
+    ],
+    "turnDirection": 1,
+    "currentTurnIndex": 0,
+    "meemops": [
+      {
+        "id": "m0",
+        "x": 8,
+        "y": 15,
+        "homeX": 8,
+        "homeY": 15,
+        "traits": {
+          "diet": -1,
+          "speed": 1,
+          "greed": 0,
+          "sense": 0,
+          "strength": 0,
+          "fertility": 0,
+          "immunity": 0
+        },
+        "binaryTraits": {
+          "cannibalism": false,
+          "robber": false,
+          "timid": false,
+          "poisonous": false,
+          "venomous": false,
+          "nomadic": false,
+          "territorial": false,
+          "parasitic": false,
+          "scavenger": false,
+          "friendly": false,
+          "homeBound": false,
+          "smart": false,
+          "thickSkin": false,
+          "mutable": false,
+          "immutable": false,
+          "unstable": false,
+          "carnivorous": false,
+          "judo": false,
+          "antiVirus": false
+        }
+      }
+    ],
+    "food": [
+      {
+        "x": 8,
+        "y": 11
+      },
+      {
+        "x": 12,
+        "y": 11
+      }
+    ],
+    "meat": []
+  },
+  "steps": [
+    {
+      "cycle": 1,
+      "turn": 1,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 15,
+          "food": 0,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 8,
+          "y": 11
+        },
+        {
+          "x": 12,
+          "y": 11
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 1,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 11,
+          "food": 1,
+          "isHome": false,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 12,
+          "y": 11
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 2,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 15,
+          "food": 1,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 12,
+          "y": 11
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 3,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 15,
+          "food": 1,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 12,
+          "y": 11
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 4,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 15,
+          "food": 1,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 12,
+          "y": 11
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 5,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 15,
+          "food": 1,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 12,
+          "y": 11
+        }
+      ],
+      "meat": [],
+      "events": []
+    }
+  ],
+  "cycleSummaries": [
+    {
+      "afterCycle": 1,
+      "totalAlive": 1,
+      "totalDead": 0,
+      "reproductions": 0
+    }
+  ]
+}

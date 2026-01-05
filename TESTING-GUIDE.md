@@ -22,7 +22,7 @@ This guide shows you how to test the test runner implementation (Phase 4a-4b).
 4. **Load and run a test**:
    ```javascript
    // Load the test file
-   fetch('test-example.json')
+   fetch('tests/test-example.json')
      .then(response => response.text())
      .then(jsonText => {
        // Parse and run the test
