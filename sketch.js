@@ -811,7 +811,7 @@ function updateDebugPanel(meemop) {
     html += '<div class="debug-section-title">Additional Info</div>';
     html += `<div class="debug-item"><span class="debug-label">Detection Range:</span><span class="debug-value">${meemop.getDetectionRange()}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Steps Per Turn:</span><span class="debug-value">${meemop.getStepsPerTurn()}</span></div>`;
-    html += `<div class="debug-item"><span class="debug-label">Attack Power:</span><span class="debug-value">${meemop.getAttackPower().toFixed(1)}x</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Attack Power:</span><span class="debug-value">${meemop.getAttackPower().toFixed(0)}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Staying Home:</span><span class="debug-value">${meemop.stayingHomeThisCycle ? 'Yes' : 'No'}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Animating:</span><span class="debug-value">${meemop.animating ? 'Yes' : 'No'}</span></div>`;
     html += '</div>';

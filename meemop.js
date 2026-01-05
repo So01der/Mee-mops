@@ -221,17 +221,19 @@ class Meemop {
     }
     
     /**
-     * Get attack power multiplier based on strength trait
-     * Phase 4: -1 = 0.5x, 0 = 1.0x, +1 = 2.0x
+     * Get attack power based on strength trait
+     * Base attack strength: 10
+     * -1 (weak): 5, 0 (normal): 10, +1 (strong): 20
      * (For future combat system)
      */
     getAttackPower() {
+        const BASE_ATTACK_STRENGTH = 10;
         if (this.traits.strength === -1) {
-            return 0.5;  // Weak
+            return BASE_ATTACK_STRENGTH * 0.5;  // Weak: 5
         } else if (this.traits.strength === 1) {
-            return 2.0;  // Strong
+            return BASE_ATTACK_STRENGTH * 2.0;  // Strong: 20
         }
-        return 1.0;  // Normal
+        return BASE_ATTACK_STRENGTH;  // Normal: 10
     }
     
     /**
