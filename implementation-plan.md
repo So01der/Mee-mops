@@ -97,34 +97,41 @@ This plan outlines the incremental implementation of the trait system described 
 - Modify movement in `takeTurn()`:
   - -1 = 1 step per turn
   - 0 = 2 steps per turn (current behavior)
-  - +1 = 3 steps per turn
-- (Optional) Adjust food consumption based on speed
+  - +1 = 4 steps per turn
+- Implement death condition for speed +1:
+  - Fast mee-mops (+1) die if not in a burrow with food by turn 5
+  - Effectively has one turn less to get food and return home
+  - Check in `endCycle()` or survival logic
 
 #### 4b: Greed Trait
 - Modify food goal calculation:
-  - -1 = 0.8x food goal (kind/generous)
+  - -1 = Deferred for later implementation (kind/generous behavior)
   - 0 = 1x food goal (current behavior)
   - +1 = 2x food goal
-- Note: Kind behavior (sharing) deferred to later phase
+- Note: Greedy mee-mops (+1) still reproduce normally (same reproduction logic as normal)
+- Note: Kind behavior (sharing) deferred to Phase 8
 
 #### 4c: Sense Trait
 - Modify `findNearestFood()` detection range:
   - -1 = 4 tiles (oblivious)
   - 0 = 5 tiles (current behavior)
   - +1 = 7 tiles (sensible)
+- As specified in `traits.md`
 
 #### 4d: Strength Trait
 - Store attack/defense values (for future combat):
-  - -1 = 0.7x attack power
+  - -1 = 0.5x attack power
   - 0 = 1.0x attack power
-  - +1 = 1.5x attack power
+  - +1 = 2.0x attack power
 - Effect on FLEE priority (weaker = more likely to flee)
 
 #### 4e: Fertility Trait
 - Modify reproduction in `endCycle()`:
-  - -1 = 0% reproduction chance (infertile)
-  - 0 = Current reproduction logic
-  - +1 = Higher chance, more offspring
+  - -1 = Can never reproduce (0% reproduction chance, infertile)
+  - 0 = Normal reproduction logic (current behavior)
+  - +1 = Always produces one more offspring than a normal mee-mop would
+    - If normal reproduction would produce N offspring, fertile produces N+1
+    - Applies to base reproduction count
 
 #### 4f: Diet Trait
 - Modify `checkForFood()`:
@@ -132,6 +139,7 @@ This plan outlines the incremental implementation of the trait system described 
   - 0 = Can eat plants and meat (current behavior if carnivore)
   - +1 = Can only eat meat (TILE_MEAT)
 - Update `findNearestFood()` to respect diet preference
+- As specified in `traits.md`
 
 ### Acceptance Criteria
 - Each trait has measurable gameplay effect
@@ -327,7 +335,7 @@ The following traits from the original CSV need adjustment for this system:
 
 | Trait | Issue | Recommended Change |
 |-------|-------|-------------------|
-| **Speed** | Original: "Can not last as long without food" | Clarify: Fast meemops need 1.2x food per cycle |
+| **Speed** | Original: "Can not last as long without food" | Implemented: +1 = 4 steps/turn, dies if not in burrow with food by turn 5 |
 | **Sensible** | Vague "takes less risks" | Define: +2 detection range, +15 FLEE priority |
 | **Smart** | "Always makes best decision" is complex | Simplify: Removes randomness from decisions |
 | **Carnivorous** | Originally an evolved feature | Keep as evolved, triggered by diet behavior |
