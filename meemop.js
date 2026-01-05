@@ -1185,32 +1185,39 @@ class Meemop {
         noStroke();
         ellipse(0, verticalOffset, circleSize, circleSize);
         
-        // Draw top circle (diet)
+        // Speed indicator (border style) - draw around bottom circle only, bottom portion only
+        // Calculate the angle where circles overlap to only draw outline below that point
+        // The overlap point is approximately at the top of the bottom circle
+        // Draw arc from -PI/2 (left) to PI/2 (right), but only the bottom half
+        noFill();
+        let outlineSize = circleSize * 1.1;
+        if (this.traits.speed === -1) {
+            // Slow: Dashed outline (bottom portion only)
+            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            strokeWeight(1);
+            drawingContext.setLineDash([3, 3]);
+            // Draw bottom arc: from 0 to PI (bottom half of circle)
+            arc(0, verticalOffset, outlineSize, outlineSize, 0, PI);
+            drawingContext.setLineDash([]);
+        } else if (this.traits.speed === 1) {
+            // Fast: Thicker glowing outline (bottom portion only)
+            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            strokeWeight(2);
+            // Draw bottom arc: from 0 to PI (bottom half of circle)
+            arc(0, verticalOffset, outlineSize, outlineSize, 0, PI);
+        } else {
+            // Normal: Solid outline (bottom portion only)
+            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            strokeWeight(1);
+            // Draw bottom arc: from 0 to PI (bottom half of circle)
+            arc(0, verticalOffset, outlineSize, outlineSize, 0, PI);
+        }
+        
+        // Draw top circle (diet) - this covers any outline that might show through
         let dietColor = this.getDietColor();
         fill(red(dietColor), green(dietColor), blue(dietColor), finalAlpha);
         noStroke();
         ellipse(0, -verticalOffset, circleSize, circleSize);
-        
-        // Speed indicator (border style) - draw around bottom circle only
-        noFill();
-        if (this.traits.speed === -1) {
-            // Slow: Dashed outline
-            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
-            strokeWeight(1);
-            drawingContext.setLineDash([3, 3]);
-            ellipse(0, verticalOffset, circleSize * 1.1, circleSize * 1.1);
-            drawingContext.setLineDash([]);
-        } else if (this.traits.speed === 1) {
-            // Fast: Thicker glowing outline
-            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
-            strokeWeight(2);
-            ellipse(0, verticalOffset, circleSize * 1.1, circleSize * 1.1);
-        } else {
-            // Normal: Solid outline
-            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
-            strokeWeight(1);
-            ellipse(0, verticalOffset, circleSize * 1.1, circleSize * 1.1);
-        }
         
         // Food indicator (small dots)
         // Green dots for food up to FOOD_NEEDED, yellow dots for extra food

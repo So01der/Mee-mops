@@ -44,7 +44,7 @@ function setup() {
     // Initialize colors (must be done after p5.js setup)
     COLOR_EMPTY = color(45, 85, 65);
     COLOR_EMPTY_ALT = color(40, 75, 58);
-    COLOR_BURROW = color(139, 90, 43);
+    COLOR_BURROW = color(60, 40, 20);  // Much darker brown
     COLOR_FOOD = color(124, 252, 0);
     COLOR_MEAT = color(180, 60, 60);
     
