@@ -509,6 +509,341 @@ footer {
     box-shadow: 0 0 15px rgba(0, 217, 255, 0.5);
 }
 
+#btn-editor {
+    background: rgba(243, 148, 34, 0.15);
+    color: var(--accent-secondary);
+    border: 2px solid var(--accent-secondary);
+}
+
+#btn-editor.active {
+    background: rgba(243, 148, 34, 0.3);
+    box-shadow: 0 0 15px rgba(243, 148, 34, 0.5);
+}
+
+/* Editor Panel */
+.editor-panel {
+    background: var(--bg-card);
+    border-radius: 12px;
+    padding: 25px;
+    width: 100%;
+    max-width: 600px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+    margin-top: 10px;
+}
+
+.editor-panel h2 {
+    font-size: 1.5rem;
+    margin-bottom: 20px;
+    color: var(--accent-secondary);
+    text-align: center;
+}
+
+.editor-panel h3 {
+    font-size: 1.1rem;
+    margin-bottom: 10px;
+    color: var(--text-light);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 5px;
+}
+
+.editor-section {
+    margin-bottom: 20px;
+}
+
+.editor-mode-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.editor-mode-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 10px 16px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text-light);
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.editor-mode-btn:hover {
+    background: rgba(243, 148, 34, 0.2);
+    border-color: var(--accent-secondary);
+}
+
+.editor-mode-btn.active {
+    background: rgba(243, 148, 34, 0.4);
+    border-color: var(--accent-secondary);
+    box-shadow: 0 0 10px rgba(243, 148, 34, 0.3);
+}
+
+.editor-placeholder {
+    color: var(--text-muted);
+    font-style: italic;
+    padding: 10px;
+    text-align: center;
+}
+
+.editor-meemop-info {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    padding: 12px;
+    color: var(--text-light);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
+.editor-meemop-info strong {
+    color: var(--accent-secondary);
+    font-size: 0.95rem;
+}
+
+.editor-control-group {
+    margin-bottom: 15px;
+}
+
+.editor-control-group label {
+    display: block;
+    margin-bottom: 5px;
+}
+
+.editor-label {
+    font-weight: 600;
+    color: var(--text-light);
+    font-size: 0.9rem;
+}
+
+.editor-input-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.editor-input {
+    flex: 1;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text-light);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    transition: border-color 0.2s ease;
+}
+
+.editor-input:focus {
+    outline: none;
+    border-color: var(--accent-secondary);
+    box-shadow: 0 0 10px rgba(243, 148, 34, 0.3);
+}
+
+.editor-btn-small {
+    padding: 8px 16px;
+    background: linear-gradient(135deg, var(--accent-secondary), #cc7700);
+    color: var(--bg-dark);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    transition: all 0.2s ease;
+}
+
+.editor-btn-small:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(243, 148, 34, 0.4);
+}
+
+.editor-btn-danger {
+    width: 100%;
+    padding: 12px 24px;
+    background: linear-gradient(135deg, var(--accent-primary), #cc2244);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: all 0.2s ease;
+}
+
+.editor-btn-danger:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(233, 69, 96, 0.4);
+}
+
+/* Trait Editor Styles */
+.editor-trait-section {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.editor-trait-section h4 {
+    font-size: 0.95rem;
+    color: var(--accent-secondary);
+    margin-bottom: 8px;
+    margin-top: 12px;
+}
+
+.editor-trait-section h4:first-child {
+    margin-top: 0;
+}
+
+.editor-traits-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.editor-trait-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 6px;
+}
+
+.editor-trait-label {
+    min-width: 80px;
+    font-size: 0.85rem;
+    color: var(--text-light);
+    font-weight: 600;
+}
+
+.editor-trait-select {
+    flex: 1;
+    padding: 6px 10px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    color: var(--text-light);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+}
+
+.editor-trait-select:focus {
+    outline: none;
+    border-color: var(--accent-secondary);
+}
+
+.editor-trait-delete {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    background: rgba(233, 69, 96, 0.3);
+    border: 1px solid var(--accent-primary);
+    border-radius: 4px;
+    color: var(--accent-primary);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.editor-trait-delete:hover {
+    background: rgba(233, 69, 96, 0.5);
+    transform: scale(1.1);
+}
+
+.editor-trait-add {
+    padding: 6px 12px;
+    background: rgba(243, 148, 34, 0.3);
+    border: 1px solid var(--accent-secondary);
+    border-radius: 6px;
+    color: var(--accent-secondary);
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 600;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.editor-trait-add:hover {
+    background: rgba(243, 148, 34, 0.5);
+    transform: translateY(-1px);
+}
+
+.editor-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    flex: 1;
+    color: var(--text-light);
+    font-size: 0.85rem;
+}
+
+.editor-checkbox-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--accent-secondary);
+}
+
+.editor-textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text-light);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    resize: vertical;
+    transition: border-color 0.2s ease;
+}
+
+.editor-textarea:focus {
+    outline: none;
+    border-color: var(--accent-secondary);
+    box-shadow: 0 0 10px rgba(243, 148, 34, 0.3);
+}
+
+/* Recording UI Styles */
+#recording-status {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+#btn-start-recording:disabled,
+#btn-stop-recording:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#btn-start-recording:disabled:hover,
+#btn-stop-recording:disabled:hover {
+    transform: none;
+    box-shadow: none;
+}
+
 /* Responsive adjustments */
 @media (max-width: 600px) {
     header h1 {

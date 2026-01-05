@@ -850,11 +850,12 @@ class Meemop {
             [directions[i], directions[j]] = [directions[j], directions[i]];
         }
         
-        // Try each direction until we find an unoccupied one
+        // Try each direction until we find a walkable, unoccupied one
         for (let dir of directions) {
             let newX = this.x + dir.dx;
             let newY = this.y + dir.dy;
             
+            // Check if walkable (not blocked by rock or blocked burrow) and not occupied
             if (isWalkable(newX, newY) && !isOccupied(newX, newY)) {
                 // Phase 5: Timid trait - don't move next to another meemop
                 if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(newX, newY)) {
@@ -1060,7 +1061,7 @@ class Meemop {
         
         if (abs(dx) > abs(dy)) {
             // Prefer horizontal movement
-            if (!isOccupied(preferredX, this.y) && 
+            if (isWalkable(preferredX, this.y) && !isOccupied(preferredX, this.y) && 
                 (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
                 newX = preferredX;
             } else {
@@ -1071,7 +1072,7 @@ class Meemop {
             }
         } else if (dy !== 0) {
             // Prefer vertical movement
-            if (!isOccupied(this.x, preferredY) && 
+            if (isWalkable(this.x, preferredY) && !isOccupied(this.x, preferredY) && 
                 (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(this.x, preferredY))) {
                 newY = preferredY;
             } else {
@@ -1082,7 +1083,7 @@ class Meemop {
             }
         } else if (dx !== 0) {
             // Only horizontal option
-            if (!isOccupied(preferredX, this.y) && 
+            if (isWalkable(preferredX, this.y) && !isOccupied(preferredX, this.y) && 
                 (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
                 newX = preferredX;
             } else {

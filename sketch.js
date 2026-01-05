@@ -3,7 +3,7 @@
 // Game state
 let currentCycle = 1;
 let currentTurn = 1;
-const TURNS_PER_CYCLE = 5;
+let TURNS_PER_CYCLE = 5;  // Changed from const to let for editor control
 let isPlaying = false;
 let playSpeed = 500;  // Milliseconds between turns when playing
 
@@ -29,7 +29,7 @@ let shouldCompleteCycle = false;  // Flag to continue completing cycle after ani
 // Debug system
 let debugEnabled = false;
 let hoveredMeemop = null;
-let selectedMeemop = null;  // Currently selected mee-mop for editing
+// Note: selectedMeemop is declared in map-editor.js and shared between debug and editor
 
 /**
  * p5.js setup - runs once at start
@@ -70,6 +70,7 @@ function setup() {
     COLOR_BURROW = color(60, 40, 20);  // Much darker brown
     COLOR_FOOD = color(124, 252, 0);
     COLOR_MEAT = color(180, 60, 60);
+    COLOR_ROCK = color(50, 50, 50);  // Dark gray
     
     // Initialize the simulation
     initSimulation();
@@ -205,9 +206,19 @@ function draw() {
     // Draw all mee-mops
     drawMeemops();
     
+    // Editor: Draw visual feedback (highlight hovered tile)
+    if (editorEnabled) {
+        drawEditorFeedback();
+    }
+    
     // Debug: Check mouse hover over mee-mops
     if (debugEnabled) {
         checkMeemopHover();
+    }
+    
+    // Editor: Update hover position for visual feedback
+    if (editorEnabled) {
+        updateEditorHover(mouseX, mouseY);
     }
     
     // If playing, advance automatically (only if not animating)
@@ -383,6 +394,9 @@ function endCycle() {
         allOffspring.push(...offspring);
     }
     
+    // Count reproductions for test recording
+    let reproductionCount = allOffspring.length;
+    
     // Remove dead mee-mops
     meemops = meemops.filter(m => !m.isDead);
     
@@ -394,6 +408,11 @@ function endCycle() {
     
     // Spawn new food for next cycle
     spawnFood(FOOD_PER_CYCLE + randomInt(0, FOOD_RANDOM_RANGE - 1));
+    
+    // Capture outcome for test recording (before advancing cycle)
+    if (typeof captureOutcome === 'function') {
+        captureOutcome(currentCycle, reproductionCount);
+    }
     
     // Advance cycle
     currentCycle++;
@@ -658,9 +677,16 @@ function checkMeemopHover() {
 }
 
 /**
- * Handle mouse click to select mee-mop for editing
+ * Handle mouse click to select mee-mop for editing or editor actions
  */
 function mouseClicked() {
+    // Editor mode takes priority
+    if (editorEnabled) {
+        handleEditorClick(mouseX, mouseY);
+        return;
+    }
+    
+    // Debug mode (only if editor not enabled)
     if (!debugEnabled) return;
     
     // Check if clicking on a mee-mop
@@ -825,6 +851,57 @@ function updateBinaryTrait(traitName, value) {
     
     // Refresh the debug panel to show updated values
     updateDebugPanel(selectedMeemop);
+}
+
+/**
+ * Apply seed from editor panel
+ */
+function applyEditorSeed() {
+    let seedInput = document.getElementById('editor-seed-input');
+    if (!seedInput) return;
+    
+    let seedValue = seedInput.value.trim();
+    
+    // If empty, generate a new seed
+    if (seedValue === '') {
+        randomizeSeed();
+        seedInput.value = '';
+        return;
+    }
+    
+    // Parse seed as integer
+    let seed = parseInt(seedValue, 10);
+    if (isNaN(seed)) {
+        alert('Please enter a valid number for the seed.');
+        return;
+    }
+    
+    // Apply seed and reinitialize
+    seedRandom(seed);
+    initSimulation();
+    updateSeedDisplay();
+    seedInput.value = '';
+}
+
+/**
+ * Apply turns per cycle from editor panel
+ */
+function applyEditorTurns() {
+    let turnsInput = document.getElementById('editor-turns-input');
+    if (!turnsInput) return;
+    
+    let newTurns = parseInt(turnsInput.value, 10);
+    
+    // Validate: must be between 1 and 20
+    if (newTurns < 1) newTurns = 1;
+    if (newTurns > 20) newTurns = 20;
+    turnsInput.value = newTurns;
+    
+    // Update global TURNS_PER_CYCLE
+    TURNS_PER_CYCLE = newTurns;
+    
+    // Update stats display
+    updateStats();
 }
 
 

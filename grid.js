@@ -11,6 +11,7 @@ const TILE_BURROW = 1;
 const TILE_FOOD = 2;
 const TILE_MEAT = 3;
 const TILE_BLOCKED_BURROW = 4;  // Corner burrows that are blocked off
+const TILE_ROCK = 5;  // Rock tiles (blocked, editor-only)
 
 // Colors (will be set up in setup())
 let COLOR_EMPTY;
@@ -18,6 +19,7 @@ let COLOR_EMPTY_ALT;
 let COLOR_BURROW;
 let COLOR_FOOD;
 let COLOR_MEAT;
+let COLOR_ROCK;
 
 // The grid is a 2D array of tiles
 let grid = [];
@@ -191,8 +193,9 @@ function isValidPosition(x, y) {
  */
 function isWalkable(x, y) {
     if (!isValidPosition(x, y)) return false;
-    // Blocked burrows are not walkable
+    // Blocked burrows and rocks are not walkable
     if (grid[x][y] === TILE_BLOCKED_BURROW) return false;
+    if (grid[x][y] === TILE_ROCK) return false;
     return true;
 }
 
@@ -278,6 +281,12 @@ function drawGrid() {
                 ellipse(cx - 6, cy, 5, 5);
                 ellipse(cx + 6, cy, 5, 5);
                 rect(cx - 5, cy - 1.5, 10, 3);
+            }
+            // Rock - dark gray, blocked tile
+            else if (tile === TILE_ROCK) {
+                fill(COLOR_ROCK);
+                noStroke();
+                rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
             }
         }
     }

@@ -46,6 +46,92 @@
                     <button id="btn-reset" onclick="resetSimulation()">Reset</button>
                     <button id="btn-settings" onclick="toggleSettings()">Settings</button>
                     <button id="btn-debug" onclick="toggleDebug()">Debug</button>
+                    <button id="btn-editor" onclick="toggleEditor()">Editor</button>
+                </div>
+            </div>
+            
+            <!-- Editor Panel -->
+            <div id="editor-panel" class="editor-panel" style="display: none;">
+                <h2>Map Editor</h2>
+                
+                <div class="editor-section">
+                    <h3>Mode</h3>
+                    <div class="editor-mode-buttons">
+                        <button id="btn-editor-mode-select" class="editor-mode-btn" onclick="setEditorMode('select')">Select</button>
+                        <button id="btn-editor-mode-meemop" class="editor-mode-btn" onclick="setEditorMode('meemop')">Place Mee-mop</button>
+                        <button id="btn-editor-mode-food" class="editor-mode-btn" onclick="setEditorMode('food')">Place Food</button>
+                        <button id="btn-editor-mode-meat" class="editor-mode-btn" onclick="setEditorMode('meat')">Place Meat</button>
+                        <button id="btn-editor-mode-rock" class="editor-mode-btn" onclick="setEditorMode('rock')">Place Rock</button>
+                        <button id="btn-editor-mode-erase" class="editor-mode-btn" onclick="setEditorMode('erase')">Erase</button>
+                    </div>
+                </div>
+                
+                <div class="editor-section">
+                    <h3>Selected Mee-mop</h3>
+                    <div id="editor-selected-info">
+                        <div class="editor-placeholder">Click a mee-mop to select it</div>
+                    </div>
+                </div>
+                
+                <div class="editor-section">
+                    <h3>Import/Export</h3>
+                    <div class="editor-control-group">
+                        <button onclick="exportSetup()" class="editor-btn-small" style="width: 100%; margin-bottom: 8px;">Export Setup JSON</button>
+                        <button onclick="copySetupToClipboard()" class="editor-btn-small" style="width: 100%; margin-bottom: 8px;">Copy to Clipboard</button>
+                    </div>
+                    <div class="editor-control-group">
+                        <label for="editor-import-input">
+                            <span class="editor-label">Import JSON</span>
+                        </label>
+                        <textarea id="editor-import-input" class="editor-textarea" placeholder="Paste JSON here..."></textarea>
+                        <button onclick="importSetup()" class="editor-btn-small" style="width: 100%; margin-top: 8px;">Import Setup</button>
+                    </div>
+                </div>
+                
+                <div class="editor-section">
+                    <h3>Scenario Controls</h3>
+                    <div class="editor-control-group">
+                        <label for="editor-seed-input">
+                            <span class="editor-label">Seed</span>
+                        </label>
+                        <div class="editor-input-group">
+                            <input type="text" id="editor-seed-input" class="editor-input" placeholder="Enter seed">
+                            <button onclick="applyEditorSeed()" class="editor-btn-small">Apply</button>
+                        </div>
+                    </div>
+                    <div class="editor-control-group">
+                        <label for="editor-turns-input">
+                            <span class="editor-label">Turns per Cycle</span>
+                        </label>
+                        <div class="editor-input-group">
+                            <input type="number" id="editor-turns-input" class="editor-input" min="1" max="20" value="5">
+                            <button onclick="applyEditorTurns()" class="editor-btn-small">Apply</button>
+                        </div>
+                    </div>
+                    <div class="editor-control-group">
+                        <label for="editor-target-cycles-input">
+                            <span class="editor-label">Target Cycles</span>
+                        </label>
+                        <div class="editor-input-group">
+                            <input type="number" id="editor-target-cycles-input" class="editor-input" min="1" max="100" value="1">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="editor-section">
+                    <h3>Test Recording</h3>
+                    <div class="editor-control-group">
+                        <div id="recording-status" style="display: none; margin-bottom: 10px; padding: 8px; background: rgba(0, 0, 0, 0.2); border-radius: 6px; border-left: 3px solid var(--accent-primary);"></div>
+                        <div class="editor-input-group" style="flex-direction: column; gap: 8px;">
+                            <button id="btn-start-recording" onclick="startRecording()" class="editor-btn-small" style="width: 100%;">Start Recording</button>
+                            <button id="btn-stop-recording" onclick="stopRecording()" class="editor-btn-small" style="width: 100%; display: none; background: linear-gradient(135deg, var(--accent-primary), #cc2244);">Stop Recording</button>
+                            <button onclick="exportTest()" class="editor-btn-small" style="width: 100%;">Export Test</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="editor-section">
+                    <button onclick="clearAll()" class="editor-btn-danger">Clear All</button>
                 </div>
             </div>
             
@@ -137,6 +223,8 @@
     <script src="random.js"></script>
     <script src="grid.js"></script>
     <script src="meemop.js"></script>
+    <script src="map-editor.js"></script>
+    <script src="test-recorder.js"></script>
     <script src="sketch.js"></script>
 </body>
 </html>
