@@ -7,6 +7,15 @@ let meemops = [];
 const FOOD_NEEDED = 1;           // Food needed to survive a cycle
 const FOOD_TO_REPRODUCE = 2;     // Food needed to reproduce
 
+// Behavior state constants
+const STATE_ASLEEP = 'ASLEEP';
+const STATE_STOCKPILE = 'STOCKPILE';
+const STATE_FORAGE = 'FORAGE';
+const STATE_WANDER = 'WANDER';
+const STATE_RETURN_HOME = 'RETURN_HOME';
+const STATE_FLEE = 'FLEE';
+const STATE_HUNT = 'HUNT';
+
 /**
  * Mee-mop class - represents a single creature
  */
@@ -26,10 +35,11 @@ class Meemop {
         
         // State
         this.food = 0;              // Food currently carrying
-        this.isReturning = false;   // Heading back to burrow?
+        this.isReturning = false;   // Heading back to burrow? (legacy, will be replaced by state)
         this.isHome = true;         // Currently at home?
         this.isDead = false;        // Is this mee-mop dead?
         this.stayingHomeThisCycle = false;  // Stay home for entire cycle if has extra food
+        this.state = STATE_ASLEEP;  // Current behavior state
         
         // Animation state
         this.animating = false;
@@ -140,6 +150,221 @@ class Meemop {
     }
     
     /**
+     * Calculate food goal based on greed trait
+     */
+    calculateFoodGoal() {
+        let greedMultiplier = 1.0;
+        if (this.traits.greed === -1) {
+            greedMultiplier = 0.8;  // Kind/generous
+        } else if (this.traits.greed === 1) {
+            greedMultiplier = 2.0;  // Greedy
+        }
+        return FOOD_NEEDED * greedMultiplier;
+    }
+    
+    /**
+     * Calculate detection range based on sense trait
+     */
+    getDetectionRange() {
+        const BASE_DETECTION_RANGE = 5;
+        if (this.traits.sense === -1) {
+            return BASE_DETECTION_RANGE - 1;  // Oblivious
+        } else if (this.traits.sense === 1) {
+            return BASE_DETECTION_RANGE + 2;  // Sensible
+        }
+        return BASE_DETECTION_RANGE;
+    }
+    
+    /**
+     * Find nearby mee-mops within detection range
+     */
+    findNearbyMeemops() {
+        let nearby = [];
+        let detectionRange = this.getDetectionRange();
+        
+        for (let meemop of meemops) {
+            if (meemop === this || meemop.isDead || meemop.isDying) continue;
+            
+            let dist = abs(meemop.x - this.x) + abs(meemop.y - this.y);
+            if (dist <= detectionRange) {
+                nearby.push(meemop);
+            }
+        }
+        
+        return nearby;
+    }
+    
+    /**
+     * Calculate Manhattan distance between two points
+     */
+    manhattanDistance(x1, y1, x2, y2) {
+        return abs(x1 - x2) + abs(y1 - y2);
+    }
+    
+    /**
+     * Calculate priority for ASLEEP state
+     */
+    calculateAsleepPriority() {
+        // Only asleep if at home with enough food
+        if (this.isHome && this.food >= this.calculateFoodGoal()) {
+            return 100;  // High priority if conditions met
+        }
+        return -100;  // Very low priority otherwise
+    }
+    
+    /**
+     * Calculate priority for STOCKPILE state
+     */
+    calculateStockpilePriority(currentTurn, turnsPerCycle = 5) {
+        // Only happens early in cycle (turns 1-2)
+        if (currentTurn > 2) return -100;
+        
+        // Must have enough food already
+        if (this.food < this.calculateFoodGoal()) return -100;
+        
+        // Must not be at home (if at home, should be ASLEEP)
+        if (this.isHome) return -100;
+        
+        return 40;  // Medium-high priority early in cycle
+    }
+    
+    /**
+     * Calculate priority for FORAGE state
+     */
+    calculateForagePriority(currentTurn, turnsPerCycle = 5) {
+        // Can't forage if at home with enough food
+        if (this.isHome && this.food >= this.calculateFoodGoal()) return -100;
+        
+        // Need food to forage
+        if (this.food >= this.calculateFoodGoal()) return 10;  // Low priority if have enough
+        
+        // Check if food is in detection range
+        let nearestFood = this.findNearestFood();
+        if (!nearestFood) return -50;  // No food nearby, prefer WANDER
+        
+        let priority = 50;  // Base priority
+        
+        // Higher priority if low on food
+        let foodGoal = this.calculateFoodGoal();
+        if (this.food < foodGoal) {
+            priority += 30;
+        }
+        
+        // Higher priority if plenty of time remaining
+        let turnsRemaining = turnsPerCycle - currentTurn;
+        if (turnsRemaining > 3) {
+            priority += 10;
+        }
+        
+        return priority;
+    }
+    
+    /**
+     * Calculate priority for WANDER state
+     */
+    calculateWanderPriority(currentTurn, turnsPerCycle = 5) {
+        // Can't wander if at home
+        if (this.isHome) return -100;
+        
+        // Need food to wander (wandering is for finding food)
+        if (this.food >= this.calculateFoodGoal()) return -50;
+        
+        // Only wander if no food in detection range
+        let nearestFood = this.findNearestFood();
+        if (nearestFood) return -100;  // Food nearby, prefer FORAGE
+        
+        // Only wander if there's time
+        let turnsRemaining = turnsPerCycle - currentTurn;
+        if (turnsRemaining <= 2) return -50;  // Too late, should return home
+        
+        return 30;  // Medium priority when no food nearby
+    }
+    
+    /**
+     * Calculate priority for RETURN_HOME state
+     */
+    calculateReturnHomePriority(currentTurn, turnsPerCycle = 5) {
+        // Can't return home if already home
+        if (this.isHome) return -100;
+        
+        let priority = 60;  // Base priority
+        
+        // Higher priority if have enough food
+        if (this.food >= this.calculateFoodGoal()) {
+            priority += 40;
+        }
+        
+        // Higher priority if running out of time
+        let turnsRemaining = turnsPerCycle - currentTurn;
+        let distanceFromHome = this.manhattanDistance(this.x, this.y, this.homeX, this.homeY);
+        
+        if (turnsRemaining <= distanceFromHome) {
+            priority += 50;  // Must hurry home
+        }
+        
+        // Higher priority if very late in cycle
+        if (turnsRemaining <= 1) {
+            priority += 30;
+        }
+        
+        return priority;
+    }
+    
+    /**
+     * Calculate priority for FLEE state (stub for future use)
+     */
+    calculateFleePriority() {
+        // TODO: Implement when combat system is added
+        // For now, check if stronger enemy nearby
+        let nearbyMeemops = this.findNearbyMeemops();
+        
+        // Stub: return low priority for now
+        return -100;
+    }
+    
+    /**
+     * Calculate priority for HUNT state (stub for future use)
+     */
+    calculateHuntPriority() {
+        // TODO: Implement when combat system is added
+        // For now, check if carnivore/cannibal with weaker prey nearby
+        let nearbyMeemops = this.findNearbyMeemops();
+        
+        // Stub: return low priority for now
+        return -100;
+    }
+    
+    /**
+     * Determine the current behavior state based on priorities
+     * @param {number} currentTurn - Current turn number in cycle
+     * @param {number} turnsPerCycle - Total turns per cycle (default 5)
+     */
+    determineState(currentTurn, turnsPerCycle = 5) {
+        let priorities = {
+            [STATE_ASLEEP]: this.calculateAsleepPriority(),
+            [STATE_STOCKPILE]: this.calculateStockpilePriority(currentTurn, turnsPerCycle),
+            [STATE_FORAGE]: this.calculateForagePriority(currentTurn, turnsPerCycle),
+            [STATE_WANDER]: this.calculateWanderPriority(currentTurn, turnsPerCycle),
+            [STATE_RETURN_HOME]: this.calculateReturnHomePriority(currentTurn, turnsPerCycle),
+            [STATE_FLEE]: this.calculateFleePriority(),
+            [STATE_HUNT]: this.calculateHuntPriority()
+        };
+        
+        // Find highest priority state
+        let maxPriority = -Infinity;
+        let chosenState = STATE_ASLEEP;
+        
+        for (let [state, priority] of Object.entries(priorities)) {
+            if (priority > maxPriority) {
+                maxPriority = priority;
+                chosenState = state;
+            }
+        }
+        
+        return chosenState;
+    }
+    
+    /**
      * Take a turn - move and interact with the world
      * @param {number} currentTurn - Current turn number in the cycle (1-5)
      * @param {boolean} recordOnly - If true, record movements but don't animate (for deferred animation)
@@ -151,57 +376,97 @@ class Meemop {
         this._recordOnly = recordOnly;
         this.pendingAnimation = null;
         
-        // If staying home this cycle (has extra food), stay home for entire cycle
+        // Get turns per cycle (default 5, but check if available globally)
+        const turnsPerCycle = typeof TURNS_PER_CYCLE !== 'undefined' ? TURNS_PER_CYCLE : 5;
+        
+        // If staying home this cycle (has extra food), force ASLEEP state
         if (this.stayingHomeThisCycle && this.isHome) {
-            this._recordOnly = false;
-            return;
-        }
-        
-        // If at home and have enough food, stay home
-        if (this.isHome && this.food >= FOOD_NEEDED) {
-            this._recordOnly = false;
-            return;
-        }
-        
-        // Leave home to find food (clear stayingHomeThisCycle flag when leaving)
-        if (this.isHome) {
-            this.isHome = false;
-            this.stayingHomeThisCycle = false;
-        }
-        
-        // Check if should return home
-        // Greed trait affects food goal: -1 (kind) = 0.8x, 0 (normal) = 1x, +1 (greedy) = 2x
-        let greedMultiplier = 1.0;
-        if (this.traits.greed === -1) {
-            greedMultiplier = 0.8;  // Kind/generous
-        } else if (this.traits.greed === 1) {
-            greedMultiplier = 2.0;  // Greedy
-        }
-        let foodGoal = FOOD_NEEDED * greedMultiplier;
-        
-        // On turns 1 and 2, continue gathering food even if we have enough (to get surplus)
-        const shouldGatherSurplus = (currentTurn === 1 || currentTurn === 2);
-        if (this.food >= foodGoal && !shouldGatherSurplus) {
-            this.isReturning = true;
-        }
-        
-        // Move
-        if (this.isReturning) {
-            this.moveTowardsHome();
+            this.state = STATE_ASLEEP;
         } else {
-            this.searchForFood();
+            // Determine current state based on priorities
+            this.state = this.determineState(currentTurn, turnsPerCycle);
+        }
+        
+        // Execute behavior based on state
+        switch (this.state) {
+            case STATE_ASLEEP:
+                // At home with food, don't move
+                this._recordOnly = false;
+                return;
+                
+            case STATE_STOCKPILE:
+                // Search for food even though we have enough (early in cycle)
+                if (this.isHome) {
+                    this.isHome = false;
+                    this.stayingHomeThisCycle = false;
+                }
+                this.searchForFood();
+                break;
+                
+            case STATE_FORAGE:
+                // Search for necessary amount of food
+                if (this.isHome) {
+                    this.isHome = false;
+                    this.stayingHomeThisCycle = false;
+                }
+                this.searchForFood();
+                break;
+                
+            case STATE_WANDER:
+                // Move away from burrow when no food in detection range
+                if (this.isHome) {
+                    this.isHome = false;
+                    this.stayingHomeThisCycle = false;
+                }
+                this.wanderAwayFromBurrow();
+                break;
+                
+            case STATE_RETURN_HOME:
+                // Head to nearest unoccupied burrow
+                if (this.isHome) {
+                    // Already home, but state might have changed
+                    this.isHome = false;
+                }
+                this.moveTowardsNearestBurrow();
+                break;
+                
+            case STATE_FLEE:
+                // Move away from mee-mops (stub for future)
+                if (this.isHome) {
+                    this.isHome = false;
+                }
+                // For now, just move randomly
+                this.wander();
+                break;
+                
+            case STATE_HUNT:
+                // Head towards and attack mee-mops (stub for future)
+                if (this.isHome) {
+                    this.isHome = false;
+                }
+                // For now, just move randomly
+                this.wander();
+                break;
         }
         
         // Check for food at current position ONLY
         this.checkForFood();
         
-        // Check if arrived home
-        if (this.x === this.homeX && this.y === this.homeY) {
-            this.isHome = true;
-            this.isReturning = false;
-            // If they have extra food when returning home, stay home for rest of cycle
-            if (this.food > FOOD_NEEDED) {
-                this.stayingHomeThisCycle = true;
+        // Check if arrived at a burrow (update isHome status)
+        if (getTile(this.x, this.y) === TILE_BURROW) {
+            // Check if this is our home burrow or we're returning to any burrow
+            if (this.x === this.homeX && this.y === this.homeY) {
+                this.isHome = true;
+                this.isReturning = false;
+                // If they have extra food when returning home, stay home for rest of cycle
+                if (this.food > FOOD_NEEDED) {
+                    this.stayingHomeThisCycle = true;
+                }
+            } else if (this.state === STATE_RETURN_HOME) {
+                // Arrived at a different burrow, update home
+                this.homeX = this.x;
+                this.homeY = this.y;
+                this.isHome = true;
             }
         }
         
@@ -210,18 +475,33 @@ class Meemop {
     }
     
     /**
-     * Move towards home burrow
+     * Move towards nearest unoccupied burrow (for RETURN_HOME state)
      */
-    moveTowardsHome() {
-        // Move 2 steps towards home
+    moveTowardsNearestBurrow() {
+        // Find nearest unoccupied burrow
+        let targetBurrow = findNearestAvailableBurrow(this.x, this.y);
+        
+        // If no unoccupied burrow found, try to go to home burrow anyway
+        if (!targetBurrow) {
+            targetBurrow = { x: this.homeX, y: this.homeY };
+        }
+        
+        // Move 2 steps towards target burrow
         for (let step = 0; step < 2; step++) {
-            // Check if already at home
-            if (this.x === this.homeX && this.y === this.homeY) {
+            // Check if already at target
+            if (this.x === targetBurrow.x && this.y === targetBurrow.y) {
                 break;
             }
             
-            this.tryMoveTowards(this.homeX, this.homeY);
+            this.tryMoveTowards(targetBurrow.x, targetBurrow.y);
         }
+    }
+    
+    /**
+     * Move towards home burrow (legacy method, kept for compatibility)
+     */
+    moveTowardsHome() {
+        this.moveTowardsNearestBurrow();
     }
     
     /**
@@ -243,12 +523,12 @@ class Meemop {
     }
     
     /**
-     * Find the nearest food item (within 5 spaces)
+     * Find the nearest food item within detection range
      */
     findNearestFood() {
         let nearest = null;
         let nearestDist = Infinity;
-        const MAX_DETECTION_RANGE = 5; // Only detect food up to 5 spaces away
+        let maxDetectionRange = this.getDetectionRange();
         
         for (let food of foodPositions) {
             // Skip animating food (already being collected)
@@ -261,10 +541,10 @@ class Meemop {
             if (food.isMeat && this.traits.diet === -1) continue;  // Herbivore can't eat meat
             if (!food.isMeat && this.traits.diet === 1) continue;  // Carnivore can't eat plants
             
-            let d = abs(food.x - this.x) + abs(food.y - this.y); // Manhattan distance
+            let d = this.manhattanDistance(food.x, food.y, this.x, this.y);
             
             // Only consider food within detection range
-            if (d > MAX_DETECTION_RANGE) continue;
+            if (d > maxDetectionRange) continue;
             
             if (d < nearestDist) {
                 nearestDist = d;
@@ -313,6 +593,82 @@ class Meemop {
             }
         }
         // If all directions blocked, stay in place
+    }
+    
+    /**
+     * Wander away from burrow (for WANDER state)
+     * Moves away from home burrow when no food is in detection range
+     */
+    wanderAwayFromBurrow() {
+        // Move 2 steps away from burrow
+        for (let step = 0; step < 2; step++) {
+            // Calculate direction away from burrow
+            let dx = this.x - this.homeX;
+            let dy = this.y - this.homeY;
+            
+            // If at burrow, pick a random direction
+            if (dx === 0 && dy === 0) {
+                this.wander();
+                continue;
+            }
+            
+            // Prefer directions that move away from burrow
+            let preferredDirections = [];
+            
+            // Prioritize directions that increase distance from burrow
+            if (dx > 0) {
+                preferredDirections.push({ dx: 1, dy: 0 });  // Right (away)
+            } else if (dx < 0) {
+                preferredDirections.push({ dx: -1, dy: 0 }); // Left (away)
+            }
+            
+            if (dy > 0) {
+                preferredDirections.push({ dx: 0, dy: 1 });  // Down (away)
+            } else if (dy < 0) {
+                preferredDirections.push({ dx: 0, dy: -1 });  // Up (away)
+            }
+            
+            // Add perpendicular directions as alternatives
+            if (dx === 0) {
+                preferredDirections.push({ dx: 1, dy: 0 }, { dx: -1, dy: 0 });
+            } else if (dy === 0) {
+                preferredDirections.push({ dx: 0, dy: 1 }, { dx: 0, dy: -1 });
+            }
+            
+            // Shuffle for some randomness
+            for (let i = preferredDirections.length - 1; i > 0; i--) {
+                let j = floor(random(i + 1));
+                [preferredDirections[i], preferredDirections[j]] = [preferredDirections[j], preferredDirections[i]];
+            }
+            
+            // Try each preferred direction
+            let moved = false;
+            for (let dir of preferredDirections) {
+                let newX = this.x + dir.dx;
+                let newY = this.y + dir.dy;
+                
+                if (isWalkable(newX, newY) && !isOccupied(newX, newY)) {
+                    clearOccupied(this.x, this.y);
+                    this.x = newX;
+                    this.y = newY;
+                    setOccupied(this.x, this.y, this);
+                    
+                    // Record or animate movement
+                    if (this._recordOnly) {
+                        this.pendingAnimation = { toX: this.x, toY: this.y };
+                    } else {
+                        this.startAnimation(this.x, this.y);
+                    }
+                    moved = true;
+                    break;
+                }
+            }
+            
+            // If couldn't move in preferred direction, try random wander
+            if (!moved) {
+                this.wander();
+            }
+        }
     }
     
     /**
