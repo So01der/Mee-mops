@@ -1318,8 +1318,10 @@ class Meemop {
         
         // Phase 5: Nomadic trait - select new home burrow at cycle end
         if (this.binaryTraits.nomadic && this.isHome) {
-            // Find a new unvisited burrow
+            // Find a new unvisited burrow that's at least 3 spaces away from current burrow
             let availableBurrows = [];
+            let currentBurrow = { x: this.homeX, y: this.homeY };
+            
             for (let burrow of burrows) {
                 // Skip if occupied
                 if (isOccupied(burrow.x, burrow.y)) continue;
@@ -1327,13 +1329,30 @@ class Meemop {
                 // Skip if already visited
                 if (this.visitedBurrows.some(b => b.x === burrow.x && b.y === burrow.y)) continue;
                 
+                // Skip if too close to current burrow (must be at least 3 spaces away)
+                let distance = this.manhattanDistance(burrow.x, burrow.y, currentBurrow.x, currentBurrow.y);
+                if (distance < 3) continue;
+                
                 availableBurrows.push(burrow);
             }
             
-            // If no unvisited burrows, reset visited list and pick any unoccupied burrow
+            // If no suitable burrows found, reset visited list and try again (still requiring 3 spaces away)
             if (availableBurrows.length === 0) {
                 this.visitedBurrows = [];
-                availableBurrows = burrows.filter(b => !isOccupied(b.x, b.y));
+                // Try again with reset visited list
+                for (let burrow of burrows) {
+                    // Skip if occupied
+                    if (isOccupied(burrow.x, burrow.y)) continue;
+                    
+                    // Skip if same as current burrow
+                    if (burrow.x === currentBurrow.x && burrow.y === currentBurrow.y) continue;
+                    
+                    // Skip if too close to current burrow (must be at least 3 spaces away)
+                    let distance = this.manhattanDistance(burrow.x, burrow.y, currentBurrow.x, currentBurrow.y);
+                    if (distance < 3) continue;
+                    
+                    availableBurrows.push(burrow);
+                }
             }
             
             // Randomly select new home burrow
@@ -1500,10 +1519,6 @@ class Meemop {
         // Check for aggressive traits
         if (this.binaryTraits.cannibalism || this.binaryTraits.territorial) {
             baseColor = color(200, 100, 100); // Reddish (aggressive)
-        }
-        // Check for passive traits (but greed -1 will override with pink tint)
-        else if (this.binaryTraits.timid) {
-            baseColor = color(100, 150, 200); // Blueish (passive)
         }
         // Check for Smart trait
         else if (this.binaryTraits.smart) {
@@ -1750,7 +1765,7 @@ class Meemop {
         
         // Phase 5: Collect all active binary traits with their colors
         if (this.binaryTraits.timid) {
-            indicators.push({ angle: 0, color: color(150, 200, 255, alpha) }); // Light blue
+            indicators.push({ angle: 0, color: color(150, 255, 150, alpha) }); // Light green
         }
         if (this.binaryTraits.nomadic) {
             indicators.push({ angle: angleStep, color: color(150, 100, 50, alpha) }); // Brown
