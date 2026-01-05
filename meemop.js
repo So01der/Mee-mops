@@ -275,16 +275,17 @@ class Meemop {
     
     /**
      * Calculate priority for ASLEEP state
+     * Base P = 0. Gains 10 priority if in a burrow with at least enough food to survive.
      */
     calculateAsleepPriority() {
-        let priority = 0;  // Start with base priority
+        let priority = 0;  // Base priority
         
-        // Must be at home
+        // Must be at home (in a burrow)
         if (!this.isHome) return -100;
         
-        // Must have enough food
-        if (this.food >= this.calculateFoodGoal()) {
-            priority += 100;  // High priority when conditions met
+        // Must have at least enough food to survive
+        if (this.food >= FOOD_NEEDED) {
+            priority += 10;  // +10 priority when conditions met
         }
         
         return priority;
@@ -292,44 +293,17 @@ class Meemop {
     
     /**
      * Calculate priority for STOCKPILE state
+     * Base P = 1. If Food >= Required Food add 7 P
      */
     calculateStockpilePriority(currentTurn, turnsPerCycle = 5) {
-        let priority = 0;  // Start with base priority
+        let priority = 1;  // Base priority
         
         // Can't stockpile if at home (should be ASLEEP)
         if (this.isHome) return -100;
         
-        // Only happens early in cycle (turns 1-2)
-        if (currentTurn > 2) return -100;
-        
-        let foodGoal = this.calculateFoodGoal();
-        
-        // Must have enough food already (unless greedy with 1 food - they can stockpile to get to 2)
-        // Greedy mee-mops can stockpile with 1 food to reach their goal of 2
-        if (this.food < foodGoal) {
-            // Allow greedy mee-mops with 1 food to stockpile
-            if (!(this.traits.greed === 1 && this.food === 1)) {
-                return -100;
-            }
-        }
-        
-        // Base priority for stockpiling early in cycle
-        priority += 40;
-        
-        // +30 priority on turns 1 and 2 each cycle
-        if (currentTurn === 1 || currentTurn === 2) {
-            priority += 30;
-        }
-        
-        // Greedy mee-mops (+30 priority to STOCKPILE when food < 2)
-        if (this.traits.greed === 1 && this.food < 2) {
-            priority += 30;
-        }
-        
-        // Higher priority if food is in detection range (like FORAGE)
-        let nearestFood = this.findNearestFood();
-        if (nearestFood) {
-            priority += 30;  // Food nearby, definitely stockpile
+        // If Food >= Required Food, add 7 priority
+        if (this.food >= FOOD_NEEDED) {
+            priority += 7;
         }
         
         return priority;
@@ -337,67 +311,36 @@ class Meemop {
     
     /**
      * Calculate priority for FORAGE state
+     * Base P = 2. Gain 1 P every turn (turn 1 +1, turn 2 +2, etc.)
      */
     calculateForagePriority(currentTurn, turnsPerCycle = 5) {
-        let priority = 0;  // Start with base priority
+        let priority = 2;  // Base priority
         
         // Can't forage if at home with enough food (should be ASLEEP)
-        if (this.isHome && this.food >= this.calculateFoodGoal()) return -100;
+        if (this.isHome && this.food >= FOOD_NEEDED) return -100;
         
-        // Base priority for foraging
-        priority += 30;
-        
-        // Higher priority if need food
-        let foodGoal = this.calculateFoodGoal();
-        if (this.food < foodGoal) {
-            priority += 50;  // Strong need for food
-        }
-        
-        // Greedy mee-mops (+30 priority to FORAGE when food < 2)
-        if (this.traits.greed === 1 && this.food < 2) {
-            priority += 30;
-        }
-        
-        // Check if food is in detection range
-        let nearestFood = this.findNearestFood();
-        if (nearestFood) {
-            priority += 30;  // Food nearby, definitely forage
-        } else {
-            priority -= 20;  // No food nearby, lower priority (WANDER might be better)
-        }
-        
-        // Higher priority if plenty of time remaining
-        let turnsRemaining = turnsPerCycle - currentTurn;
-        if (turnsRemaining > 3) {
-            priority += 10;
-        }
+        // Gain 1 P every turn (turn 1 +1, turn 2 +2, turn 3 +3, etc.)
+        priority += currentTurn;
         
         return priority;
     }
     
     /**
      * Calculate priority for WANDER state
+     * Base P = 1. If there is no food in sensory range and Food < Required Food gain +8 P
      */
     calculateWanderPriority(currentTurn, turnsPerCycle = 5) {
-        let priority = 0;  // Start with base priority
+        let priority = 1;  // Base priority
         
         // Can't wander if at home
         if (this.isHome) return -100;
         
-        // Can't wander if have enough food (should return home)
-        if (this.food >= this.calculateFoodGoal()) return -100;
-        
-        // Only wander if no food in detection range
+        // Check if food is in sensory range
         let nearestFood = this.findNearestFood();
-        if (nearestFood) return -100;  // Food nearby, prefer FORAGE
         
-        // Base priority for wandering when no food nearby
-        priority += 40;
-        
-        // Only wander if there's time
-        let turnsRemaining = turnsPerCycle - currentTurn;
-        if (turnsRemaining <= 2) {
-            priority -= 30;  // Too late, should return home instead
+        // If no food in sensory range and Food < Required Food, gain +8 P
+        if (!nearestFood && this.food < FOOD_NEEDED) {
+            priority += 8;
         }
         
         return priority;
@@ -405,53 +348,20 @@ class Meemop {
     
     /**
      * Calculate priority for RETURN_HOME state
+     * Base P = 0. Gain 1 P every turn. If Food >= Required Food +5 P
      */
     calculateReturnHomePriority(currentTurn, turnsPerCycle = 5) {
-        let priority = 0;  // Start with base priority (LOW base priority)
+        let priority = 0;  // Base priority
         
         // Can't return home if already home (should be ASLEEP)
         if (this.isHome) return -100;
         
-        let foodGoal = this.calculateFoodGoal();
+        // Gain 1 P every turn (turn 1 +1, turn 2 +2, turn 3 +3, etc.)
+        priority += currentTurn;
         
-        // Greedy mee-mops should NOT return home if food < 2 (foodGoal)
-        // Set very low priority to prevent returning home without enough food
-        if (this.traits.greed === 1 && this.food < foodGoal) {
-            priority -= 50;  // Strongly discourage returning home without enough food
-        }
-        
-        // Base priority is low - only return home if conditions are met
-        priority += 10;
-        
-        // Much higher priority if have enough food
-        if (this.food >= foodGoal) {
-            priority += 80;  // Strong reason to return home
-        }
-        
-        // Higher priority if running out of time
-        let turnsRemaining = turnsPerCycle - currentTurn;
-        let distanceFromHome = this.manhattanDistance(this.x, this.y, this.homeX, this.homeY);
-        
-        // If we can barely make it home in time
-        // BUT only if we have enough food (or are not greedy)
-        if (turnsRemaining <= distanceFromHome) {
-            if (this.food >= foodGoal || this.traits.greed !== 1) {
-                priority += 70;  // Must hurry home
-            } else {
-                // Greedy without enough food: don't rush home, keep foraging
-                priority -= 30;
-            }
-        }
-        
-        // Very high priority if almost end of cycle
-        // BUT only if we have enough food (or are not greedy)
-        if (turnsRemaining <= 1) {
-            if (this.food >= foodGoal || this.traits.greed !== 1) {
-                priority += 60;  // Last chance to get home
-            } else {
-                // Greedy without enough food: don't rush home, keep foraging
-                priority -= 30;
-            }
+        // If Food >= Required Food, add 5 P
+        if (this.food >= FOOD_NEEDED) {
+            priority += 5;
         }
         
         return priority;
@@ -530,12 +440,24 @@ class Meemop {
         let maxPriority = -Infinity;
         let chosenState = STATE_ASLEEP;
         
+        // First pass: find maximum priority
         for (let [state, priority] of Object.entries(priorities)) {
             if (priority > maxPriority) {
                 maxPriority = priority;
                 chosenState = state;
             }
         }
+        
+        // Handle tie-breaking: If there is a tie, Forage takes priority and Return_home after that
+        // Check if Forage has the max priority (it wins all ties)
+        if (priorities[STATE_FORAGE] === maxPriority) {
+            chosenState = STATE_FORAGE;
+        }
+        // Otherwise, check if Return_home has the max priority (it wins ties except with Forage)
+        else if (priorities[STATE_RETURN_HOME] === maxPriority) {
+            chosenState = STATE_RETURN_HOME;
+        }
+        // Otherwise, use the state we found in the first pass
         
         return chosenState;
     }
