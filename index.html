@@ -114,6 +114,17 @@
                         <span id="animation-speed-display" class="speed-display">1.0x</span>
                     </div>
                 </div>
+                <div class="setting-group">
+                    <label for="setting-seed">
+                        <span class="setting-label">Random Seed</span>
+                        <span class="setting-description">Current seed: <span id="seed-display" class="seed-display-value">0</span>. Same seed = same results.</span>
+                    </label>
+                    <div class="setting-input-group">
+                        <input type="text" id="seed-input" placeholder="Enter seed" class="seed-input">
+                        <button onclick="applySeed()" class="setting-apply-btn">Apply Seed</button>
+                        <button onclick="randomizeSeed()" class="setting-apply-btn">Randomize</button>
+                    </div>
+                </div>
             </div>
         </main>
         
@@ -123,6 +134,7 @@
     </div>
 
     <!-- Load game scripts in order -->
+    <script src="random.js"></script>
     <script src="grid.js"></script>
     <script src="meemop.js"></script>
     <script src="sketch.js"></script>

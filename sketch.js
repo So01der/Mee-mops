@@ -35,6 +35,28 @@ let selectedMeemop = null;  // Currently selected mee-mop for editing
  * p5.js setup - runs once at start
  */
 function setup() {
+    // Ensure random() and Math.random() are still using our seeded version
+    // (They should already be overridden in random.js, but double-check)
+    if (typeof seededRandomFunction !== 'undefined') {
+        // Re-override in case p5.js tried to change it
+        if (typeof window !== 'undefined') {
+            window.random = function(min, max) {
+                if (min === undefined && max === undefined) {
+                    return seededRandomFunction();
+                }
+                if (max === undefined) {
+                    return seededRandomFunction() * min;
+                }
+                return seededRandomFunction() * (max - min) + min;
+            };
+        }
+        
+        // Ensure Math.random() is still using our seeded version
+        Math.random = function() {
+            return seededRandomFunction();
+        };
+    }
+    
     // Update canvas size based on current grid size
     CANVAS_SIZE = GRID_SIZE * CELL_SIZE;
     
@@ -54,6 +76,9 @@ function setup() {
     
     // Initialize animation speed display
     updateAnimationSpeed(ANIMATION_SPEED);
+    
+    // Initialize seed display
+    updateSeedDisplay();
 }
 
 /**
@@ -99,13 +124,13 @@ function initializeTurnOrder() {
     
     // Shuffle the array
     for (let i = turnOrder.length - 1; i > 0; i--) {
-        let j = floor(random(i + 1));
+        let j = randomInt(0, i);
         [turnOrder[i], turnOrder[j]] = [turnOrder[j], turnOrder[i]];
     }
     
     // Pick random starting position
     if (turnOrder.length > 0) {
-        currentTurnIndex = floor(random(turnOrder.length));
+        currentTurnIndex = randomInt(0, turnOrder.length - 1);
     } else {
         currentTurnIndex = 0;
     }
@@ -368,7 +393,7 @@ function endCycle() {
     initializeTurnOrder();
     
     // Spawn new food for next cycle
-    spawnFood(FOOD_PER_CYCLE + floor(random(FOOD_RANDOM_RANGE)));
+    spawnFood(FOOD_PER_CYCLE + randomInt(0, FOOD_RANDOM_RANGE - 1));
     
     // Advance cycle
     currentCycle++;
@@ -394,7 +419,11 @@ function togglePlay() {
  * Reset the simulation
  */
 function resetSimulation() {
+    // Generate a new seed when resetting
+    let newSeed = generateSeed();
+    seedRandom(newSeed);
     initSimulation();
+    updateSeedDisplay();
 }
 
 /**
@@ -405,6 +434,64 @@ function updateStats() {
     document.getElementById('turn-count').textContent = currentTurn + '/' + TURNS_PER_CYCLE;
     document.getElementById('meemop-count').textContent = countMeemops();
     document.getElementById('food-count').textContent = countFood();
+    updateSeedDisplay();
+}
+
+/**
+ * Update the seed display
+ */
+function updateSeedDisplay() {
+    let seedDisplay = document.getElementById('seed-display');
+    if (seedDisplay) {
+        seedDisplay.textContent = getSeed();
+    }
+}
+
+/**
+ * Apply a seed and restart the simulation
+ */
+function applySeed() {
+    let seedInput = document.getElementById('seed-input');
+    if (!seedInput) return;
+    
+    let seedValue = seedInput.value.trim();
+    
+    // If empty, generate a new seed
+    if (seedValue === '') {
+        randomizeSeed();
+        return;
+    }
+    
+    // Parse seed as integer
+    let seed = parseInt(seedValue, 10);
+    if (isNaN(seed)) {
+        alert('Please enter a valid number for the seed.');
+        return;
+    }
+    
+    // Apply seed and reinitialize (don't call resetSimulation as it generates new seed)
+    seedRandom(seed);
+    initSimulation();
+    updateSeedDisplay();
+    seedInput.value = ''; // Clear input after applying
+}
+
+/**
+ * Randomize the seed and restart the simulation
+ */
+function randomizeSeed() {
+    let newSeed = generateSeed();
+    seedRandom(newSeed);
+    // Don't call resetSimulation() here as it will generate another seed
+    // Instead, just reinitialize
+    initSimulation();
+    updateSeedDisplay();
+    
+    // Clear seed input
+    let seedInput = document.getElementById('seed-input');
+    if (seedInput) {
+        seedInput.value = '';
+    }
 }
 
 /**

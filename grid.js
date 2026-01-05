@@ -109,8 +109,8 @@ function spawnFood(count) {
     
     while (placed < count && attempts < maxAttempts) {
         // Random position away from edges
-        let x = floor(random(2, GRID_SIZE - 2));
-        let y = floor(random(2, GRID_SIZE - 2));
+        let x = randomInt(2, GRID_SIZE - 2);
+        let y = randomInt(2, GRID_SIZE - 2);
         
         // Only place on empty tiles
         if (grid[x][y] === TILE_EMPTY) {

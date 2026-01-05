@@ -134,8 +134,8 @@ class Meemop {
         
         // Visual properties
         this.color = this.generateColor();
-        this.eyeOffset = random(-1, 1);     // Slight variation
-        this.bobOffset = random(0, TWO_PI); // Animation offset
+        this.eyeOffset = randomFloat(-1, 1);     // Slight variation
+        this.bobOffset = randomFloat(0, TWO_PI); // Animation offset
         
         // Tint for visual variation (inherited by descendants)
         // Generate random tint if not provided (new mee-mop)
@@ -145,9 +145,9 @@ class Meemop {
         } else {
             // Generate random tint: small RGB offsets (-20 to +20)
             this.tint = {
-                r: random(-20, 20),
-                g: random(-20, 20),
-                b: random(-20, 20)
+                r: randomInt(-20, 20),
+                g: randomInt(-20, 20),
+                b: randomInt(-20, 20)
             };
         }
         
@@ -170,7 +170,7 @@ class Meemop {
             color(200, 255, 180),   // Green
             color(255, 255, 150),   // Yellow
         ];
-        return random(colors);
+        return randomChoice(colors);
     }
     
     /**
@@ -846,7 +846,7 @@ class Meemop {
         
         // Shuffle directions for randomness
         for (let i = directions.length - 1; i > 0; i--) {
-            let j = floor(random(i + 1));
+            let j = randomInt(0, i);
             [directions[i], directions[j]] = [directions[j], directions[i]];
         }
         
@@ -992,7 +992,7 @@ class Meemop {
             
             // Shuffle for some randomness
             for (let i = preferredDirections.length - 1; i > 0; i--) {
-                let j = floor(random(i + 1));
+                let j = randomInt(0, i);
                 [preferredDirections[i], preferredDirections[j]] = [preferredDirections[j], preferredDirections[i]];
             }
             
@@ -1232,7 +1232,7 @@ class Meemop {
         
         if (this.food === 1) {
             // 1 food total: 25% chance of reproducing
-            if (Math.random() < 0.25) {
+            if (randomChance(0.25)) {
                 shouldReproduce = true;
                 numOffspring = 1;
             }
@@ -1357,7 +1357,7 @@ class Meemop {
             
             // Randomly select new home burrow
             if (availableBurrows.length > 0) {
-                let newHome = availableBurrows[floor(random(availableBurrows.length))];
+                let newHome = availableBurrows[randomInt(0, availableBurrows.length - 1)];
                 this.homeX = newHome.x;
                 this.homeY = newHome.y;
                 // Mark as visited
@@ -1821,7 +1821,7 @@ function spawnMeemopsRandomly(count) {
     
     // Shuffle available burrows
     for (let i = availableBurrows.length - 1; i > 0; i--) {
-        let j = floor(random(i + 1));
+        let j = randomInt(0, i);
         [availableBurrows[i], availableBurrows[j]] = [availableBurrows[j], availableBurrows[i]];
     }
     

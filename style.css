@@ -121,6 +121,31 @@ main {
     text-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
 }
 
+.seed-display-value {
+    color: var(--accent-tertiary);
+    font-weight: 600;
+    font-family: 'Space Mono', monospace;
+}
+
+.seed-input {
+    flex: 1;
+    min-width: 150px;
+    padding: 10px 15px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text-light);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    transition: border-color 0.2s ease;
+}
+
+.seed-input:focus {
+    outline: none;
+    border-color: var(--accent-tertiary);
+    box-shadow: 0 0 10px rgba(0, 217, 255, 0.3);
+}
+
 .buttons {
     display: flex;
     gap: 10px;
