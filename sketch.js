@@ -26,6 +26,10 @@ let animationQueue = [];  // Array of mee-mops with pending animations
 let currentAnimatingIndex = 0;  // Current position in queue (sequential mode)
 let shouldCompleteCycle = false;  // Flag to continue completing cycle after animations
 
+// Debug system
+let debugEnabled = false;
+let hoveredMeemop = null;
+
 /**
  * p5.js setup - runs once at start
  */
@@ -174,6 +178,11 @@ function draw() {
     
     // Draw all mee-mops
     drawMeemops();
+    
+    // Debug: Check mouse hover over mee-mops
+    if (debugEnabled) {
+        checkMeemopHover();
+    }
     
     // If playing, advance automatically (only if not animating)
     if (isPlaying && !isPlayingAnimation && frameCount % Math.floor(playSpeed / 16) === 0) {
@@ -499,6 +508,153 @@ function updateAnimationSpeed(value) {
     if (display) {
         display.textContent = ANIMATION_SPEED.toFixed(2) + 'x';
     }
+}
+
+/**
+ * Toggle debug panel visibility
+ */
+function toggleDebug() {
+    debugEnabled = !debugEnabled;
+    let panel = document.getElementById('debug-panel');
+    let btn = document.getElementById('btn-debug');
+    
+    if (panel) {
+        panel.style.display = debugEnabled ? 'block' : 'none';
+    }
+    
+    if (btn) {
+        if (debugEnabled) {
+            btn.classList.add('active');
+            btn.textContent = 'Debug ON';
+        } else {
+            btn.classList.remove('active');
+            btn.textContent = 'Debug';
+            hoveredMeemop = null;
+            updateDebugPanel(null);
+        }
+    }
+}
+
+/**
+ * Check if mouse is hovering over a mee-mop
+ */
+function checkMeemopHover() {
+    // p5.js mouseX and mouseY are already relative to canvas
+    // Check if mouse is over any mee-mop
+    let foundMeemop = null;
+    
+    for (let meemop of meemops) {
+        if (meemop.isDead || meemop.isDying) continue;
+        
+        // Check if mouse is near the mee-mop's display position
+        let meemopScreenX = meemop.displayX * CELL_SIZE + CELL_SIZE / 2;
+        let meemopScreenY = meemop.displayY * CELL_SIZE + CELL_SIZE / 2;
+        
+        let distance = dist(mouseX, mouseY, meemopScreenX, meemopScreenY);
+        
+        // Consider hovering if within half a cell size
+        if (distance < CELL_SIZE / 2) {
+            foundMeemop = meemop;
+            break;
+        }
+    }
+    
+    // Update hovered mee-mop
+    if (foundMeemop !== hoveredMeemop) {
+        hoveredMeemop = foundMeemop;
+        updateDebugPanel(hoveredMeemop);
+    }
+}
+
+/**
+ * Update debug panel with mee-mop information
+ */
+function updateDebugPanel(meemop) {
+    let debugContent = document.getElementById('debug-content');
+    if (!debugContent) return;
+    
+    if (!meemop) {
+        debugContent.innerHTML = '<p class="debug-placeholder">Hover over a mee-mop to see its state</p>';
+        return;
+    }
+    
+    // Format trait values
+    function formatTraitValue(value) {
+        if (value === -1) return '-1';
+        if (value === 0) return '0';
+        if (value === 1) return '+1';
+        return value.toString();
+    }
+    
+    function getTraitLabel(traitName, value) {
+        const labels = {
+            diet: { '-1': 'Herbivore', '0': 'Omnivore', '1': 'Carnivore' },
+            speed: { '-1': 'Slow', '0': 'Normal', '1': 'Fast' },
+            greed: { '-1': 'Kind', '0': 'Normal', '1': 'Greedy' },
+            sense: { '-1': 'Oblivious', '0': 'Normal', '1': 'Sensible' },
+            strength: { '-1': 'Weak', '0': 'Normal', '1': 'Strong' },
+            fertility: { '-1': 'Infertile', '0': 'Normal', '1': 'Fertile' },
+            immunity: { '-1': 'Weak Immune', '0': 'Normal', '1': 'Immune' }
+        };
+        return labels[traitName] && labels[traitName][value.toString()] ? labels[traitName][value.toString()] : value.toString();
+    }
+    
+    let html = '';
+    
+    // Basic Info
+    html += '<div class="debug-section">';
+    html += '<div class="debug-section-title">Basic Info</div>';
+    html += `<div class="debug-item"><span class="debug-label">State:</span><span class="debug-value">${meemop.state || 'N/A'}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Position:</span><span class="debug-value">(${meemop.x}, ${meemop.y})</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Home:</span><span class="debug-value">(${meemop.homeX}, ${meemop.homeY})</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Food:</span><span class="debug-value">${meemop.food}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Food Goal:</span><span class="debug-value">${meemop.calculateFoodGoal().toFixed(1)}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">At Home:</span><span class="debug-value">${meemop.isHome ? 'Yes' : 'No'}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Returning:</span><span class="debug-value">${meemop.isReturning ? 'Yes' : 'No'}</span></div>`;
+    html += '</div>';
+    
+    // Spectrum Traits
+    html += '<div class="debug-section">';
+    html += '<div class="debug-section-title">Spectrum Traits</div>';
+    for (let [traitName, value] of Object.entries(meemop.traits)) {
+        let label = getTraitLabel(traitName, value);
+        html += `<div class="debug-item">`;
+        html += `<span class="debug-label">${traitName.charAt(0).toUpperCase() + traitName.slice(1)}:</span>`;
+        html += `<span class="debug-value">${formatTraitValue(value)} (${label})</span>`;
+        html += `</div>`;
+    }
+    html += '</div>';
+    
+    // Binary Traits
+    let activeBinaryTraits = [];
+    for (let [traitName, value] of Object.entries(meemop.binaryTraits)) {
+        if (value) {
+            activeBinaryTraits.push(traitName);
+        }
+    }
+    
+    html += '<div class="debug-section">';
+    html += '<div class="debug-section-title">Binary Traits</div>';
+    if (activeBinaryTraits.length > 0) {
+        html += '<div style="display: flex; flex-wrap: wrap; gap: 4px;">';
+        for (let trait of activeBinaryTraits) {
+            html += `<span class="debug-trait active">${trait}</span>`;
+        }
+        html += '</div>';
+    } else {
+        html += '<div class="debug-item"><span class="debug-label" style="color: var(--text-muted);">None</span></div>';
+    }
+    html += '</div>';
+    
+    // Additional Info
+    html += '<div class="debug-section">';
+    html += '<div class="debug-section-title">Additional Info</div>';
+    html += `<div class="debug-item"><span class="debug-label">Detection Range:</span><span class="debug-value">${meemop.getDetectionRange()}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Staying Home:</span><span class="debug-value">${meemop.stayingHomeThisCycle ? 'Yes' : 'No'}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Animating:</span><span class="debug-value">${meemop.animating ? 'Yes' : 'No'}</span></div>`;
+    html += '</div>';
+    
+    debugContent.innerHTML = html;
 }
 
 

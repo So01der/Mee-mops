@@ -322,6 +322,105 @@ footer {
     border: 2px solid var(--accent-tertiary);
 }
 
+/* Debug Panel */
+.debug-panel {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 320px;
+    max-height: 80vh;
+    background: var(--bg-card);
+    border: 2px solid var(--accent-tertiary);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 4px 20px rgba(0, 217, 255, 0.3);
+    z-index: 1000;
+    overflow-y: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+}
+
+.debug-panel h3 {
+    color: var(--accent-tertiary);
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    border-bottom: 1px solid rgba(0, 217, 255, 0.3);
+    padding-bottom: 8px;
+}
+
+.debug-placeholder {
+    color: var(--text-muted);
+    font-style: italic;
+    text-align: center;
+    padding: 20px 0;
+}
+
+.debug-content {
+    color: var(--text-light);
+}
+
+.debug-section {
+    margin-bottom: 12px;
+    padding: 8px;
+    background: rgba(0, 217, 255, 0.05);
+    border-radius: 6px;
+    border-left: 3px solid var(--accent-tertiary);
+}
+
+.debug-section-title {
+    font-weight: 600;
+    color: var(--accent-tertiary);
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+}
+
+.debug-item {
+    display: flex;
+    justify-content: space-between;
+    margin: 4px 0;
+    padding: 2px 0;
+}
+
+.debug-label {
+    color: var(--text-muted);
+}
+
+.debug-value {
+    color: var(--text-light);
+    font-weight: 600;
+}
+
+.debug-trait {
+    display: inline-block;
+    padding: 2px 6px;
+    margin: 2px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    background: rgba(0, 217, 255, 0.2);
+    border: 1px solid var(--accent-tertiary);
+}
+
+.debug-trait.active {
+    background: rgba(233, 69, 96, 0.3);
+    border-color: var(--accent-primary);
+}
+
+.debug-trait-value {
+    color: var(--accent-secondary);
+    font-weight: 600;
+}
+
+#btn-debug {
+    background: rgba(0, 217, 255, 0.15);
+    color: var(--accent-tertiary);
+    border: 2px solid var(--accent-tertiary);
+}
+
+#btn-debug.active {
+    background: rgba(0, 217, 255, 0.3);
+    box-shadow: 0 0 15px rgba(0, 217, 255, 0.5);
+}
+
 /* Responsive adjustments */
 @media (max-width: 600px) {
     header h1 {
@@ -340,6 +439,13 @@ footer {
     button {
         padding: 10px 16px;
         font-size: 0.85rem;
+    }
+    
+    .debug-panel {
+        width: calc(100% - 40px);
+        right: 20px;
+        left: 20px;
+        max-height: 60vh;
     }
 }
 

@@ -205,49 +205,75 @@ class Meemop {
      * Calculate priority for ASLEEP state
      */
     calculateAsleepPriority() {
-        // Only asleep if at home with enough food
-        if (this.isHome && this.food >= this.calculateFoodGoal()) {
-            return 100;  // High priority if conditions met
+        let priority = 0;  // Start with base priority
+        
+        // Must be at home
+        if (!this.isHome) return -100;
+        
+        // Must have enough food
+        if (this.food >= this.calculateFoodGoal()) {
+            priority += 100;  // High priority when conditions met
         }
-        return -100;  // Very low priority otherwise
+        
+        return priority;
     }
     
     /**
      * Calculate priority for STOCKPILE state
      */
     calculateStockpilePriority(currentTurn, turnsPerCycle = 5) {
+        let priority = 0;  // Start with base priority
+        
+        // Can't stockpile if at home (should be ASLEEP)
+        if (this.isHome) return -100;
+        
         // Only happens early in cycle (turns 1-2)
         if (currentTurn > 2) return -100;
         
         // Must have enough food already
         if (this.food < this.calculateFoodGoal()) return -100;
         
-        // Must not be at home (if at home, should be ASLEEP)
-        if (this.isHome) return -100;
+        // Base priority for stockpiling early in cycle
+        priority += 40;
         
-        return 40;  // Medium-high priority early in cycle
+        // +30 priority on turns 1 and 2 each cycle
+        if (currentTurn === 1 || currentTurn === 2) {
+            priority += 30;
+        }
+        
+        // Higher priority if food is in detection range (like FORAGE)
+        let nearestFood = this.findNearestFood();
+        if (nearestFood) {
+            priority += 30;  // Food nearby, definitely stockpile
+        }
+        
+        return priority;
     }
     
     /**
      * Calculate priority for FORAGE state
      */
     calculateForagePriority(currentTurn, turnsPerCycle = 5) {
-        // Can't forage if at home with enough food
+        let priority = 0;  // Start with base priority
+        
+        // Can't forage if at home with enough food (should be ASLEEP)
         if (this.isHome && this.food >= this.calculateFoodGoal()) return -100;
         
-        // Need food to forage
-        if (this.food >= this.calculateFoodGoal()) return 10;  // Low priority if have enough
+        // Base priority for foraging
+        priority += 30;
+        
+        // Higher priority if need food
+        let foodGoal = this.calculateFoodGoal();
+        if (this.food < foodGoal) {
+            priority += 50;  // Strong need for food
+        }
         
         // Check if food is in detection range
         let nearestFood = this.findNearestFood();
-        if (!nearestFood) return -50;  // No food nearby, prefer WANDER
-        
-        let priority = 50;  // Base priority
-        
-        // Higher priority if low on food
-        let foodGoal = this.calculateFoodGoal();
-        if (this.food < foodGoal) {
-            priority += 30;
+        if (nearestFood) {
+            priority += 30;  // Food nearby, definitely forage
+        } else {
+            priority -= 20;  // No food nearby, lower priority (WANDER might be better)
         }
         
         // Higher priority if plenty of time remaining
@@ -263,48 +289,59 @@ class Meemop {
      * Calculate priority for WANDER state
      */
     calculateWanderPriority(currentTurn, turnsPerCycle = 5) {
+        let priority = 0;  // Start with base priority
+        
         // Can't wander if at home
         if (this.isHome) return -100;
         
-        // Need food to wander (wandering is for finding food)
-        if (this.food >= this.calculateFoodGoal()) return -50;
+        // Can't wander if have enough food (should return home)
+        if (this.food >= this.calculateFoodGoal()) return -100;
         
         // Only wander if no food in detection range
         let nearestFood = this.findNearestFood();
         if (nearestFood) return -100;  // Food nearby, prefer FORAGE
         
+        // Base priority for wandering when no food nearby
+        priority += 40;
+        
         // Only wander if there's time
         let turnsRemaining = turnsPerCycle - currentTurn;
-        if (turnsRemaining <= 2) return -50;  // Too late, should return home
+        if (turnsRemaining <= 2) {
+            priority -= 30;  // Too late, should return home instead
+        }
         
-        return 30;  // Medium priority when no food nearby
+        return priority;
     }
     
     /**
      * Calculate priority for RETURN_HOME state
      */
     calculateReturnHomePriority(currentTurn, turnsPerCycle = 5) {
-        // Can't return home if already home
+        let priority = 0;  // Start with base priority (LOW base priority)
+        
+        // Can't return home if already home (should be ASLEEP)
         if (this.isHome) return -100;
         
-        let priority = 60;  // Base priority
+        // Base priority is low - only return home if conditions are met
+        priority += 10;
         
-        // Higher priority if have enough food
+        // Much higher priority if have enough food
         if (this.food >= this.calculateFoodGoal()) {
-            priority += 40;
+            priority += 80;  // Strong reason to return home
         }
         
         // Higher priority if running out of time
         let turnsRemaining = turnsPerCycle - currentTurn;
         let distanceFromHome = this.manhattanDistance(this.x, this.y, this.homeX, this.homeY);
         
+        // If we can barely make it home in time
         if (turnsRemaining <= distanceFromHome) {
-            priority += 50;  // Must hurry home
+            priority += 70;  // Must hurry home
         }
         
-        // Higher priority if very late in cycle
+        // Very high priority if almost end of cycle
         if (turnsRemaining <= 1) {
-            priority += 30;
+            priority += 60;  // Last chance to get home
         }
         
         return priority;
