@@ -165,15 +165,42 @@ class Meemop {
     
     /**
      * Calculate food goal based on greed trait
+     * Phase 4: -1 deferred for later, 0 = 1x, +1 = 2x
      */
     calculateFoodGoal() {
         let greedMultiplier = 1.0;
-        if (this.traits.greed === -1) {
-            greedMultiplier = 0.8;  // Kind/generous
-        } else if (this.traits.greed === 1) {
-            greedMultiplier = 2.0;  // Greedy
+        if (this.traits.greed === 1) {
+            greedMultiplier = 2.0;  // Greedy: needs 2x food
         }
+        // -1 (kind/generous) deferred for Phase 8, so use 1.0x for now
         return FOOD_NEEDED * greedMultiplier;
+    }
+    
+    /**
+     * Get number of movement steps per turn based on speed trait
+     * Phase 4: -1 = 1 step, 0 = 2 steps, +1 = 4 steps
+     */
+    getStepsPerTurn() {
+        if (this.traits.speed === -1) {
+            return 1;  // Slow
+        } else if (this.traits.speed === 1) {
+            return 4;  // Fast
+        }
+        return 2;  // Normal
+    }
+    
+    /**
+     * Get attack power multiplier based on strength trait
+     * Phase 4: -1 = 0.5x, 0 = 1.0x, +1 = 2.0x
+     * (For future combat system)
+     */
+    getAttackPower() {
+        if (this.traits.strength === -1) {
+            return 0.5;  // Weak
+        } else if (this.traits.strength === 1) {
+            return 2.0;  // Strong
+        }
+        return 1.0;  // Normal
     }
     
     /**
@@ -423,6 +450,13 @@ class Meemop {
     takeTurn(currentTurn = 1, recordOnly = false) {
         if (this.isDead || this.isDying) return;
         
+        // Phase 4: Speed +1 death check during turn 5
+        // Fast mee-mops must be in a burrow with food by end of turn 5
+        if (this.traits.speed === 1 && currentTurn === 5) {
+            // Check if in burrow with food - if not, will die at end of cycle
+            // This is a warning check (actual death happens in endCycle)
+        }
+        
         // Store recordOnly flag for this turn (used by movement functions)
         this._recordOnly = recordOnly;
         this.pendingAnimation = null;
@@ -537,8 +571,9 @@ class Meemop {
             targetBurrow = { x: this.homeX, y: this.homeY };
         }
         
-        // Move 2 steps towards target burrow
-        for (let step = 0; step < 2; step++) {
+        // Move based on speed trait
+        let steps = this.getStepsPerTurn();
+        for (let step = 0; step < steps; step++) {
             // Check if already at target
             if (this.x === targetBurrow.x && this.y === targetBurrow.y) {
                 break;
@@ -559,8 +594,9 @@ class Meemop {
      * Search for food - move towards nearest food or wander
      */
     searchForFood() {
-        // Move 2 steps
-        for (let step = 0; step < 2; step++) {
+        // Move based on speed trait
+        let steps = this.getStepsPerTurn();
+        for (let step = 0; step < steps; step++) {
             // Find nearest food (recalculate each step)
             let nearest = this.findNearestFood();
             
@@ -651,8 +687,9 @@ class Meemop {
      * Moves away from home burrow when no food is in detection range
      */
     wanderAwayFromBurrow() {
-        // Move 2 steps away from burrow
-        for (let step = 0; step < 2; step++) {
+        // Move based on speed trait
+        let steps = this.getStepsPerTurn();
+        for (let step = 0; step < steps; step++) {
             // Calculate direction away from burrow
             let dx = this.x - this.homeX;
             let dy = this.y - this.homeY;
@@ -846,15 +883,44 @@ class Meemop {
     /**
      * End of cycle - check survival and reproduction
      * @param {number} currentCycle - Current cycle number
-     * @param {number} currentTurn - Current turn number
+     * @param {number} currentTurn - Current turn number (will be 6 when cycle ends)
      * Returns array of offspring (or empty array)
      */
     endCycle(currentCycle, currentTurn) {
         let offspring = [];
         
-        // If not home, die
+        // Phase 4: Speed +1 death condition - die if not in burrow with food by turn 5
+        // Check happens at end of cycle (currentTurn is 6, meaning turn 5 just completed)
+        if (this.traits.speed === 1 && currentTurn === 6) {
+            // Fast mee-mops must be in a burrow AND have food by end of turn 5
+            if (!this.isHome || this.food < FOOD_NEEDED) {
+                this.die(currentCycle, currentTurn);
+                return offspring;
+            }
+        }
+        
+        // If not home, die (normal survival check)
         if (!this.isHome) {
             this.die(currentCycle, currentTurn);
+            return offspring;
+        }
+        
+        // Phase 4: Fertility trait - -1 can never reproduce
+        if (this.traits.fertility === -1) {
+            // Infertile: cannot reproduce, just check survival
+            if (this.food < FOOD_NEEDED) {
+                this.die(currentCycle, currentTurn);
+                return offspring;
+            }
+            // Consume food for survival
+            this.food -= FOOD_NEEDED;
+            // Reset for new cycle
+            this.isReturning = false;
+            if (this.food > FOOD_NEEDED) {
+                this.stayingHomeThisCycle = true;
+            } else {
+                this.stayingHomeThisCycle = false;
+            }
             return offspring;
         }
         
@@ -881,6 +947,11 @@ class Meemop {
             // 4+ food total: 100% chance, 3 offspring (max)
             shouldReproduce = true;
             numOffspring = 3;
+        }
+        
+        // Phase 4: Fertility +1 - always produces one more offspring than normal
+        if (this.traits.fertility === 1 && shouldReproduce) {
+            numOffspring += 1;  // Add one more offspring
         }
         
         // If reproducing with only 1 food, they use that food for reproduction

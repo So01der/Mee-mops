@@ -29,6 +29,7 @@ let shouldCompleteCycle = false;  // Flag to continue completing cycle after ani
 // Debug system
 let debugEnabled = false;
 let hoveredMeemop = null;
+let selectedMeemop = null;  // Currently selected mee-mop for editing
 
 /**
  * p5.js setup - runs once at start
@@ -562,12 +563,47 @@ function checkMeemopHover() {
     // Update hovered mee-mop
     if (foundMeemop !== hoveredMeemop) {
         hoveredMeemop = foundMeemop;
-        updateDebugPanel(hoveredMeemop);
+        // Only update if no mee-mop is selected, or if hovering over selected one
+        if (!selectedMeemop || foundMeemop === selectedMeemop) {
+            updateDebugPanel(foundMeemop);
+        }
     }
 }
 
 /**
- * Update debug panel with mee-mop information
+ * Handle mouse click to select mee-mop for editing
+ */
+function mouseClicked() {
+    if (!debugEnabled) return;
+    
+    // Check if clicking on a mee-mop
+    let foundMeemop = null;
+    
+    for (let meemop of meemops) {
+        if (meemop.isDead || meemop.isDying) continue;
+        
+        // Check if mouse is near the mee-mop's display position
+        let meemopScreenX = meemop.displayX * CELL_SIZE + CELL_SIZE / 2;
+        let meemopScreenY = meemop.displayY * CELL_SIZE + CELL_SIZE / 2;
+        
+        let distance = dist(mouseX, mouseY, meemopScreenX, meemopScreenY);
+        
+        // Consider clicking if within half a cell size
+        if (distance < CELL_SIZE / 2) {
+            foundMeemop = meemop;
+            break;
+        }
+    }
+    
+    // Select mee-mop for editing
+    if (foundMeemop) {
+        selectedMeemop = foundMeemop;
+        updateDebugPanel(foundMeemop);
+    }
+}
+
+/**
+ * Update debug panel with mee-mop information (editable)
  */
 function updateDebugPanel(meemop) {
     let debugContent = document.getElementById('debug-content');
@@ -575,8 +611,12 @@ function updateDebugPanel(meemop) {
     
     if (!meemop) {
         debugContent.innerHTML = '<p class="debug-placeholder">Hover over a mee-mop to see its state</p>';
+        selectedMeemop = null;
         return;
     }
+    
+    // Store reference to selected mee-mop
+    selectedMeemop = meemop;
     
     // Format trait values
     function formatTraitValue(value) {
@@ -613,48 +653,91 @@ function updateDebugPanel(meemop) {
     html += `<div class="debug-item"><span class="debug-label">Returning:</span><span class="debug-value">${meemop.isReturning ? 'Yes' : 'No'}</span></div>`;
     html += '</div>';
     
-    // Spectrum Traits
+    // Spectrum Traits (Editable)
     html += '<div class="debug-section">';
-    html += '<div class="debug-section-title">Spectrum Traits</div>';
+    html += '<div class="debug-section-title">Spectrum Traits (Editable)</div>';
     for (let [traitName, value] of Object.entries(meemop.traits)) {
         let label = getTraitLabel(traitName, value);
-        html += `<div class="debug-item">`;
+        html += `<div class="debug-item debug-editable">`;
         html += `<span class="debug-label">${traitName.charAt(0).toUpperCase() + traitName.slice(1)}:</span>`;
-        html += `<span class="debug-value">${formatTraitValue(value)} (${label})</span>`;
+        html += `<select class="debug-trait-select" data-trait="${traitName}" onchange="updateTrait('${traitName}', this.value)">`;
+        html += `<option value="-1" ${value === -1 ? 'selected' : ''}>-1 (${getTraitLabel(traitName, -1)})</option>`;
+        html += `<option value="0" ${value === 0 ? 'selected' : ''}>0 (${getTraitLabel(traitName, 0)})</option>`;
+        html += `<option value="1" ${value === 1 ? 'selected' : ''}>+1 (${getTraitLabel(traitName, 1)})</option>`;
+        html += `</select>`;
         html += `</div>`;
     }
     html += '</div>';
     
-    // Binary Traits
-    let activeBinaryTraits = [];
-    for (let [traitName, value] of Object.entries(meemop.binaryTraits)) {
-        if (value) {
-            activeBinaryTraits.push(traitName);
-        }
-    }
-    
+    // Binary Traits (Editable)
     html += '<div class="debug-section">';
-    html += '<div class="debug-section-title">Binary Traits</div>';
-    if (activeBinaryTraits.length > 0) {
-        html += '<div style="display: flex; flex-wrap: wrap; gap: 4px;">';
-        for (let trait of activeBinaryTraits) {
-            html += `<span class="debug-trait active">${trait}</span>`;
-        }
-        html += '</div>';
-    } else {
-        html += '<div class="debug-item"><span class="debug-label" style="color: var(--text-muted);">None</span></div>';
+    html += '<div class="debug-section-title">Binary Traits (Editable)</div>';
+    html += '<div class="debug-binary-traits">';
+    for (let [traitName, value] of Object.entries(meemop.binaryTraits)) {
+        let displayName = traitName.charAt(0).toUpperCase() + traitName.slice(1).replace(/([A-Z])/g, ' $1').trim();
+        html += `<label class="debug-checkbox-label">`;
+        html += `<input type="checkbox" class="debug-trait-checkbox" data-trait="${traitName}" ${value ? 'checked' : ''} onchange="updateBinaryTrait('${traitName}', this.checked)">`;
+        html += `<span class="debug-checkbox-text">${displayName}</span>`;
+        html += `</label>`;
     }
+    html += '</div>';
     html += '</div>';
     
     // Additional Info
     html += '<div class="debug-section">';
     html += '<div class="debug-section-title">Additional Info</div>';
     html += `<div class="debug-item"><span class="debug-label">Detection Range:</span><span class="debug-value">${meemop.getDetectionRange()}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Steps Per Turn:</span><span class="debug-value">${meemop.getStepsPerTurn()}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Attack Power:</span><span class="debug-value">${meemop.getAttackPower().toFixed(1)}x</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Staying Home:</span><span class="debug-value">${meemop.stayingHomeThisCycle ? 'Yes' : 'No'}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Animating:</span><span class="debug-value">${meemop.animating ? 'Yes' : 'No'}</span></div>`;
     html += '</div>';
     
     debugContent.innerHTML = html;
+}
+
+/**
+ * Update a spectrum trait value
+ */
+function updateTrait(traitName, value) {
+    if (!selectedMeemop) return;
+    
+    // Convert string to number - ensure it's a proper integer
+    let numValue = parseInt(value, 10);
+    if (isNaN(numValue) || numValue < -1 || numValue > 1) {
+        console.error('Invalid trait value:', value);
+        return;
+    }
+    
+    // Ensure the value is stored as a number (not string)
+    // This is critical for strict equality checks (===) in draw()
+    selectedMeemop.traits[traitName] = numValue;
+    
+    // Visual appearance updates automatically since draw() reads traits directly each frame
+    // All visual aspects read traits directly:
+    // - Diet: getDietColor() reads this.traits.diet
+    // - Speed: border style reads this.traits.speed  
+    // - Strength: size scaling reads this.traits.strength
+    // - Behavior: getBehaviorColor() reads this.binaryTraits and this.traits.greed
+    
+    // Refresh the debug panel to show updated values
+    updateDebugPanel(selectedMeemop);
+}
+
+/**
+ * Update a binary trait value
+ */
+function updateBinaryTrait(traitName, value) {
+    if (!selectedMeemop) return;
+    
+    // Update the binary trait - ensure it's a boolean
+    selectedMeemop.binaryTraits[traitName] = Boolean(value);
+    
+    // Visual appearance updates automatically since draw() reads traits directly each frame
+    // Behavior color (bottom circle) reads binary traits directly in getBehaviorColor()
+    
+    // Refresh the debug panel to show updated values
+    updateDebugPanel(selectedMeemop);
 }
 
 

@@ -410,6 +410,69 @@ footer {
     font-weight: 600;
 }
 
+/* Editable trait controls */
+.debug-editable {
+    align-items: center;
+}
+
+.debug-trait-select {
+    background: var(--bg-medium);
+    color: var(--text-light);
+    border: 1px solid var(--accent-tertiary);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    cursor: pointer;
+    min-width: 120px;
+    outline: none;
+}
+
+.debug-trait-select:hover {
+    background: rgba(0, 217, 255, 0.1);
+    border-color: var(--accent-secondary);
+}
+
+.debug-trait-select:focus {
+    border-color: var(--accent-secondary);
+    box-shadow: 0 0 5px rgba(243, 148, 34, 0.3);
+}
+
+.debug-binary-traits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.debug-checkbox-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    padding: 4px 0;
+    user-select: none;
+}
+
+.debug-checkbox-label:hover {
+    color: var(--accent-tertiary);
+}
+
+.debug-trait-checkbox {
+    margin-right: 8px;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--accent-tertiary);
+}
+
+.debug-checkbox-text {
+    color: var(--text-light);
+    font-size: 0.85rem;
+}
+
+.debug-checkbox-label:hover .debug-checkbox-text {
+    color: var(--accent-tertiary);
+}
+
 #btn-debug {
     background: rgba(0, 217, 255, 0.15);
     color: var(--accent-tertiary);
