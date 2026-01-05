@@ -99,6 +99,16 @@ class Meemop {
             antiVirus: traits.antiVirus || false
         };
         
+        // Nomadic trait: track visited burrows
+        this.visitedBurrows = traits.visitedBurrows || [];
+        
+        // Home Bound trait: store original burrow
+        this.originalHomeX = traits.originalHomeX !== undefined ? traits.originalHomeX : homeX;
+        this.originalHomeY = traits.originalHomeY !== undefined ? traits.originalHomeY : homeY;
+        
+        // Scavenger trait: track if has eaten meat (activates scavenger behavior)
+        this.hasEatenMeat = traits.hasEatenMeat || false;
+        
         // Backward compatibility: map old trait format to new format
         // Old format: speed: 1 (unused), greed: 1 (1x multiplier = normal), carnivore: false
         // New format: speed: 0 (normal), greed: 0 (normal), diet: +1 if carnivore
@@ -437,15 +447,44 @@ class Meemop {
     }
     
     /**
-     * Calculate priority for FLEE state (stub for future use)
+     * Check if a meemop is cardinally adjacent (north, south, east, west)
+     */
+    isCardinallyAdjacent(otherX, otherY) {
+        let dx = abs(this.x - otherX);
+        let dy = abs(this.y - otherY);
+        return (dx === 1 && dy === 0) || (dx === 0 && dy === 1);
+    }
+    
+    /**
+     * Find cardinally adjacent meemops
+     */
+    findCardinallyAdjacentMeemops() {
+        let adjacent = [];
+        for (let meemop of meemops) {
+            if (meemop === this || meemop.isDead || meemop.isDying) continue;
+            if (this.isCardinallyAdjacent(meemop.x, meemop.y)) {
+                adjacent.push(meemop);
+            }
+        }
+        return adjacent;
+    }
+    
+    /**
+     * Calculate priority for FLEE state
      */
     calculateFleePriority() {
-        // TODO: Implement when combat system is added
-        // For now, check if stronger enemy nearby
-        let nearbyMeemops = this.findNearbyMeemops();
+        let priority = -100; // Base low priority (disabled by default)
         
-        // Stub: return low priority for now
-        return -100;
+        // Phase 5: Timid trait - add +110 priority when cardinally adjacent to another meemop
+        if (this.binaryTraits.timid) {
+            let adjacentMeemops = this.findCardinallyAdjacentMeemops();
+            if (adjacentMeemops.length > 0) {
+                priority += 110; // High priority to flee when adjacent to others
+            }
+        }
+        
+        // TODO: Add more flee conditions when combat system is added
+        return priority;
     }
     
     /**
@@ -564,12 +603,12 @@ class Meemop {
                 break;
                 
             case STATE_FLEE:
-                // Move away from mee-mops (stub for future)
+                // Move away from mee-mops
                 if (this.isHome) {
                     this.isHome = false;
                 }
-                // For now, just move randomly
-                this.wander();
+                // Phase 5: FLEE behavior - move away from all nearby meemops
+                this.fleeFromMeemops();
                 break;
                 
             case STATE_HUNT:
@@ -587,6 +626,15 @@ class Meemop {
         
         // Check if arrived at a burrow (update isHome status)
         if (getTile(this.x, this.y) === TILE_BURROW) {
+            // Phase 5: Nomadic trait - track visited burrows
+            if (this.binaryTraits.nomadic) {
+                // Check if this burrow hasn't been visited yet
+                let alreadyVisited = this.visitedBurrows.some(b => b.x === this.x && b.y === this.y);
+                if (!alreadyVisited) {
+                    this.visitedBurrows.push({ x: this.x, y: this.y });
+                }
+            }
+            
             // Check if this is our home burrow or we're returning to any burrow
             if (this.x === this.homeX && this.y === this.homeY) {
                 this.isHome = true;
@@ -596,10 +644,12 @@ class Meemop {
                     this.stayingHomeThisCycle = true;
                 }
             } else if (this.state === STATE_RETURN_HOME) {
-                // Arrived at a different burrow, update home
-                this.homeX = this.x;
-                this.homeY = this.y;
-                this.isHome = true;
+                // Arrived at a different burrow, update home (unless Home Bound)
+                if (!this.binaryTraits.homeBound) {
+                    this.homeX = this.x;
+                    this.homeY = this.y;
+                    this.isHome = true;
+                }
             }
         }
         
@@ -611,12 +661,47 @@ class Meemop {
      * Move towards nearest unoccupied burrow (for RETURN_HOME state)
      */
     moveTowardsNearestBurrow() {
-        // Find nearest unoccupied burrow
-        let targetBurrow = findNearestAvailableBurrow(this.x, this.y);
+        let targetBurrow;
         
-        // If no unoccupied burrow found, try to go to home burrow anyway
-        if (!targetBurrow) {
-            targetBurrow = { x: this.homeX, y: this.homeY };
+        // Phase 5: Home Bound trait - always return to original burrow
+        if (this.binaryTraits.homeBound) {
+            targetBurrow = { x: this.originalHomeX, y: this.originalHomeY };
+        }
+        // Phase 5: Nomadic trait - never return to same burrow
+        else if (this.binaryTraits.nomadic) {
+            // Find nearest unoccupied burrow that hasn't been visited
+            targetBurrow = null;
+            let nearestDist = Infinity;
+            
+            for (let burrow of burrows) {
+                // Skip if occupied
+                if (isOccupied(burrow.x, burrow.y)) continue;
+                
+                // Skip if already visited
+                if (this.visitedBurrows.some(b => b.x === burrow.x && b.y === burrow.y)) continue;
+                
+                // Calculate distance
+                let dist = this.manhattanDistance(burrow.x, burrow.y, this.x, this.y);
+                if (dist < nearestDist) {
+                    nearestDist = dist;
+                    targetBurrow = burrow;
+                }
+            }
+            
+            // If no unvisited burrow found, pick any unoccupied burrow
+            if (!targetBurrow) {
+                targetBurrow = findNearestAvailableBurrow(this.x, this.y);
+            }
+        }
+        // Normal behavior - find nearest unoccupied burrow
+        else {
+            // Find nearest unoccupied burrow
+            targetBurrow = findNearestAvailableBurrow(this.x, this.y);
+            
+            // If no unoccupied burrow found, try to go to home burrow anyway
+            if (!targetBurrow) {
+                targetBurrow = { x: this.homeX, y: this.homeY };
+            }
         }
         
         // Move based on speed trait
@@ -665,6 +750,10 @@ class Meemop {
         let nearestDist = Infinity;
         let maxDetectionRange = this.getDetectionRange();
         
+        // Phase 5: Scavenger trait - prefer meat over plants
+        let meatCandidates = [];
+        let plantCandidates = [];
+        
         for (let food of foodPositions) {
             // Skip animating food (already being collected)
             if (food.animating) continue;
@@ -672,18 +761,72 @@ class Meemop {
             // Skip pending food (already claimed by another mee-mop)
             if (food.pendingCollection) continue;
             
-            // Skip meat if herbivore (diet -1), skip plants if carnivore (diet +1)
-            if (food.isMeat && this.traits.diet === -1) continue;  // Herbivore can't eat meat
-            if (!food.isMeat && this.traits.diet === 1) continue;  // Carnivore can't eat plants
-            
             let d = this.manhattanDistance(food.x, food.y, this.x, this.y);
             
             // Only consider food within detection range
             if (d > maxDetectionRange) continue;
             
-            if (d < nearestDist) {
-                nearestDist = d;
-                nearest = food;
+            // Phase 5: Scavenger behavior - non-scavenger meemops won't pathfind to meat
+            // (unless they're carnivores who always can, or omnivores who can still pick it up if they land on it)
+            if (food.isMeat) {
+                // Herbivores can't eat meat
+                if (this.traits.diet === -1) continue;
+                
+                // Carnivores always pathfind to meat (regardless of scavenger trait)
+                if (this.traits.diet === 1) {
+                    // Carnivores can always see meat - add to candidates
+                    if (this.binaryTraits.scavenger) {
+                        meatCandidates.push({ food: food, dist: d });
+                    } else {
+                        // Non-scavenger carnivores treat meat like normal food
+                        if (d < nearestDist) {
+                            nearestDist = d;
+                            nearest = food;
+                        }
+                    }
+                }
+                // Omnivores without scavenger won't pathfind to meat (but can pick it up if they land on it)
+                else if (!this.binaryTraits.scavenger && this.traits.diet === 0) {
+                    continue; // Omnivores without scavenger won't pathfind to meat
+                }
+                // Scavenger omnivores can see meat
+                else if (this.binaryTraits.scavenger && this.traits.diet === 0) {
+                    meatCandidates.push({ food: food, dist: d });
+                }
+            } else {
+                // Plants - skip if carnivore
+                if (this.traits.diet === 1) continue;  // Carnivore can't eat plants
+                
+                // Add plants to candidates (scavengers prefer meat, but will take plants if no meat)
+                if (this.binaryTraits.scavenger) {
+                    plantCandidates.push({ food: food, dist: d });
+                } else {
+                    // Non-scavenger meemops treat plants like normal food
+                    if (d < nearestDist) {
+                        nearestDist = d;
+                        nearest = food;
+                    }
+                }
+            }
+        }
+        
+        // Phase 5: Scavenger trait - prefer meat over plants
+        if (this.binaryTraits.scavenger) {
+            // First check meat candidates
+            for (let candidate of meatCandidates) {
+                if (candidate.dist < nearestDist) {
+                    nearestDist = candidate.dist;
+                    nearest = candidate.food;
+                }
+            }
+            // Then check plant candidates (only if no meat found)
+            if (!nearest) {
+                for (let candidate of plantCandidates) {
+                    if (candidate.dist < nearestDist) {
+                        nearestDist = candidate.dist;
+                        nearest = candidate.food;
+                    }
+                }
             }
         }
         
@@ -713,6 +856,11 @@ class Meemop {
             let newY = this.y + dir.dy;
             
             if (isWalkable(newX, newY) && !isOccupied(newX, newY)) {
+                // Phase 5: Timid trait - don't move next to another meemop
+                if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(newX, newY)) {
+                    continue; // Skip this direction
+                }
+                
                 clearOccupied(this.x, this.y);
                 this.x = newX;
                 this.y = newY;
@@ -728,6 +876,77 @@ class Meemop {
             }
         }
         // If all directions blocked, stay in place
+    }
+    
+    /**
+     * Flee from nearby meemops (for FLEE state)
+     * Moves away from all nearby meemops
+     */
+    fleeFromMeemops() {
+        // Move based on speed trait
+        let steps = this.getStepsPerTurn();
+        for (let step = 0; step < steps; step++) {
+            let nearbyMeemops = this.findNearbyMeemops();
+            
+            if (nearbyMeemops.length === 0) {
+                // No threats nearby, can wander
+                this.wander();
+                continue;
+            }
+            
+            // Calculate direction away from all nearby meemops
+            let avgDx = 0;
+            let avgDy = 0;
+            let count = 0;
+            
+            for (let meemop of nearbyMeemops) {
+                let dx = this.x - meemop.x;
+                let dy = this.y - meemop.y;
+                // Normalize direction (avoid division by zero)
+                let dist = max(abs(dx) + abs(dy), 1);
+                avgDx += dx / dist;
+                avgDy += dy / dist;
+                count++;
+            }
+            
+            if (count > 0) {
+                avgDx /= count;
+                avgDy /= count;
+                
+                // Determine preferred direction (away from threats)
+                let preferredX = this.x + (avgDx > 0 ? 1 : (avgDx < 0 ? -1 : 0));
+                let preferredY = this.y + (avgDy > 0 ? 1 : (avgDy < 0 ? -1 : 0));
+                
+                // Try to move in preferred direction
+                if (isWalkable(preferredX, preferredY) && !isOccupied(preferredX, preferredY)) {
+                    // Phase 5: Timid trait - don't move next to another meemop
+                    if (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, preferredY)) {
+                        clearOccupied(this.x, this.y);
+                        this.x = constrain(preferredX, 0, GRID_SIZE - 1);
+                        this.y = constrain(preferredY, 0, GRID_SIZE - 1);
+                        setOccupied(this.x, this.y, this);
+                        
+                        // Record or animate movement
+                        if (this._recordOnly) {
+                            this.pendingAnimation = { toX: this.x, toY: this.y };
+                        } else {
+                            this.startAnimation(this.x, this.y);
+                        }
+                        continue;
+                    }
+                }
+                
+                // If preferred direction blocked, try alternatives
+                let moved = this.tryAlternativeMove(preferredX, preferredY);
+                if (!moved) {
+                    // Can't move away, try random wander
+                    this.wander();
+                }
+            } else {
+                // No valid threats, wander
+                this.wander();
+            }
+        }
     }
     
     /**
@@ -808,6 +1027,22 @@ class Meemop {
     }
     
     /**
+     * Check if a position would be adjacent to another meemop (for Timid trait)
+     */
+    wouldBeAdjacentToMeemop(newX, newY) {
+        for (let meemop of meemops) {
+            if (meemop === this || meemop.isDead || meemop.isDying) continue;
+            // Check if new position would be cardinally adjacent
+            let dx = abs(newX - meemop.x);
+            let dy = abs(newY - meemop.y);
+            if ((dx === 1 && dy === 0) || (dx === 0 && dy === 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    /**
      * Try to move towards a target position, checking for collisions
      * If preferred direction is blocked, tries alternatives (prioritizing left, then up)
      */
@@ -825,7 +1060,8 @@ class Meemop {
         
         if (abs(dx) > abs(dy)) {
             // Prefer horizontal movement
-            if (!isOccupied(preferredX, this.y)) {
+            if (!isOccupied(preferredX, this.y) && 
+                (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
                 newX = preferredX;
             } else {
                 // Try alternatives: prioritize left, then up
@@ -835,7 +1071,8 @@ class Meemop {
             }
         } else if (dy !== 0) {
             // Prefer vertical movement
-            if (!isOccupied(this.x, preferredY)) {
+            if (!isOccupied(this.x, preferredY) && 
+                (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(this.x, preferredY))) {
                 newY = preferredY;
             } else {
                 // Try alternatives: prioritize left, then up
@@ -845,7 +1082,8 @@ class Meemop {
             }
         } else if (dx !== 0) {
             // Only horizontal option
-            if (!isOccupied(preferredX, this.y)) {
+            if (!isOccupied(preferredX, this.y) && 
+                (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
                 newX = preferredX;
             } else {
                 // Try alternatives
@@ -891,6 +1129,11 @@ class Meemop {
         // Try each alternative
         for (let alt of alternatives) {
             if (isWalkable(alt.x, alt.y) && !isOccupied(alt.x, alt.y)) {
+                // Phase 5: Timid trait - don't move next to another meemop
+                if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(alt.x, alt.y)) {
+                    continue; // Skip this direction
+                }
+                
                 clearOccupied(this.x, this.y);
                 this.x = constrain(alt.x, 0, GRID_SIZE - 1);
                 this.y = constrain(alt.y, 0, GRID_SIZE - 1);
@@ -925,6 +1168,16 @@ class Meemop {
             // Can eat meat if not herbivore
             this.food++;
             removeFood(this.x, this.y, this);
+            
+            // Phase 5: Scavenger trait - activate when omnivore picks up meat
+            if (this.traits.diet === 0 && !this.binaryTraits.scavenger) {
+                // Omnivore picking up meat activates scavenger trait
+                this.binaryTraits.scavenger = true;
+                this.hasEatenMeat = true;
+            } else if (this.traits.diet === 1 || this.binaryTraits.scavenger) {
+                // Carnivores and scavengers track that they've eaten meat
+                this.hasEatenMeat = true;
+            }
         }
     }
     
@@ -1014,7 +1267,11 @@ class Meemop {
                     let inheritedTraits = {
                         ...this.traits,        // Spectrum traits
                         ...this.binaryTraits,  // Binary traits
-                        tint: this.tint        // Inherit parent's tint
+                        tint: this.tint,       // Inherit parent's tint
+                        visitedBurrows: [],    // Reset visited burrows for Nomadic
+                        originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
+                        originalHomeY: spawnBurrow.y,
+                        hasEatenMeat: false    // Reset meat eating status
                     };
                     let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                     offspring.push(child);
@@ -1041,7 +1298,11 @@ class Meemop {
                         let inheritedTraits = {
                             ...this.traits,        // Spectrum traits
                             ...this.binaryTraits,  // Binary traits
-                            tint: this.tint        // Inherit parent's tint
+                            tint: this.tint,       // Inherit parent's tint
+                            visitedBurrows: [],    // Reset visited burrows for Nomadic
+                            originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
+                            originalHomeY: spawnBurrow.y,
+                            hasEatenMeat: false    // Reset meat eating status
                         };
                         let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                         offspring.push(child);
@@ -1054,6 +1315,36 @@ class Meemop {
         
         // Reset for new cycle
         this.isReturning = false;
+        
+        // Phase 5: Nomadic trait - select new home burrow at cycle end
+        if (this.binaryTraits.nomadic && this.isHome) {
+            // Find a new unvisited burrow
+            let availableBurrows = [];
+            for (let burrow of burrows) {
+                // Skip if occupied
+                if (isOccupied(burrow.x, burrow.y)) continue;
+                
+                // Skip if already visited
+                if (this.visitedBurrows.some(b => b.x === burrow.x && b.y === burrow.y)) continue;
+                
+                availableBurrows.push(burrow);
+            }
+            
+            // If no unvisited burrows, reset visited list and pick any unoccupied burrow
+            if (availableBurrows.length === 0) {
+                this.visitedBurrows = [];
+                availableBurrows = burrows.filter(b => !isOccupied(b.x, b.y));
+            }
+            
+            // Randomly select new home burrow
+            if (availableBurrows.length > 0) {
+                let newHome = availableBurrows[floor(random(availableBurrows.length))];
+                this.homeX = newHome.x;
+                this.homeY = newHome.y;
+                // Mark as visited
+                this.visitedBurrows.push({ x: newHome.x, y: newHome.y });
+            }
+        }
         
         // If mee-mop has leftover food after consumption (more than FOOD_NEEDED), they stay home next cycle
         if (this.food > FOOD_NEEDED) {
@@ -1443,7 +1734,54 @@ class Meemop {
             }
         }
         
+        // Phase 5: Binary trait indicators (small dots around body perimeter)
+        this.drawBinaryTraitIndicators(finalAlpha, circleSize);
+        
         pop();
+    }
+    
+    /**
+     * Draw binary trait indicators as small dots around the body
+     */
+    drawBinaryTraitIndicators(alpha, circleSize) {
+        let indicators = [];
+        let angleStep = TWO_PI / 8; // 8 positions around the circle
+        let radius = circleSize * 0.5 + 8; // Position dots just outside the body
+        
+        // Phase 5: Collect all active binary traits with their colors
+        if (this.binaryTraits.timid) {
+            indicators.push({ angle: 0, color: color(150, 200, 255, alpha) }); // Light blue
+        }
+        if (this.binaryTraits.nomadic) {
+            indicators.push({ angle: angleStep, color: color(150, 100, 50, alpha) }); // Brown
+        }
+        if (this.binaryTraits.homeBound) {
+            indicators.push({ angle: angleStep * 2, color: color(100, 150, 200, alpha) }); // Blue-gray
+        }
+        if (this.binaryTraits.scavenger) {
+            indicators.push({ angle: angleStep * 3, color: color(100, 100, 100, alpha) }); // Dark gray
+        }
+        if (this.binaryTraits.cannibalism) {
+            indicators.push({ angle: angleStep * 4, color: color(150, 50, 50, alpha) }); // Dark red
+        }
+        if (this.binaryTraits.robber) {
+            indicators.push({ angle: angleStep * 5, color: color(255, 150, 50, alpha) }); // Orange
+        }
+        if (this.binaryTraits.poisonous) {
+            indicators.push({ angle: angleStep * 6, color: color(150, 50, 150, alpha) }); // Purple
+        }
+        if (this.binaryTraits.smart) {
+            indicators.push({ angle: angleStep * 7, color: color(255, 215, 0, alpha) }); // Gold
+        }
+        
+        // Draw each indicator dot
+        noStroke();
+        for (let indicator of indicators) {
+            let x = cos(indicator.angle) * radius;
+            let y = sin(indicator.angle) * radius;
+            fill(indicator.color);
+            ellipse(x, y, 3, 3); // 3px diameter dots
+        }
     }
 }
 
