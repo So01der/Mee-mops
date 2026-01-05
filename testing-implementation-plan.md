@@ -168,7 +168,7 @@ This plan outlines the implementation of a deterministic replay testing system f
 
 ## Phase 3: Test Recording
 
-**Goal:** Record simulation runs and export them as test files.
+**Goal:** Record simulation runs step-by-step and export them as JSON test files.
 
 ### Tasks
 
@@ -186,55 +186,64 @@ This plan outlines the implementation of a deterministic replay testing system f
      - Grid configuration
      - All meemop positions, traits, IDs
      - All food/meat positions
-   - Initialize empty events/outcomes arrays
+   - Initialize empty steps array
 
 3. Implement `stopRecording()`:
    - Set `isRecording = false`
    - Finalize recording data
    - Return complete recording object
 
-#### 3b: Outcome Capture
+#### 3b: Step-by-Step Capture
 
-4. Hook into cycle end to capture outcomes:
+4. Hook into turn execution to capture every step:
+   - After each turn completes, if recording:
+     - Capture current cycle and turn number
+     - Capture all meemop states (positions, food, isHome, isDead)
+     - Capture food/meat positions
+     - Capture any events (deaths, reproductions, food collection)
+     - Store as step snapshot
+
+5. Create step snapshot function:
+   - `captureStep(cycleNumber, turnNumber)` - Returns step object for current state
+
+6. Hook into cycle end to capture cycle summary:
    - After each cycle ends, if recording:
-     - Capture meemop states (alive, dead, food count, position, isHome)
-     - Capture total alive/dead counts
-     - Capture reproduction count
-     - Store as outcome checkpoint
-
-5. Create outcome snapshot function:
-   - `captureOutcome(cycleNumber)` - Returns outcome object for current state
+     - Capture cycle summary (total alive/dead, reproductions)
+     - Mark cycle boundaries in step data
 
 #### 3c: Recording UI
 
-6. Add recording controls to editor panel:
+7. Add recording controls to editor panel:
    - "Start Recording" button (disabled if not in editor mode)
    - "Stop Recording" button (only shown while recording)
    - Recording indicator (red dot or similar)
 
-7. Add recording status display:
+8. Add recording status display:
    - "Recording: Cycle X, Turn Y"
-   - Number of outcomes captured
+   - Number of steps captured
 
 #### 3d: Export Test File
 
-8. Implement test export:
+9. Implement test export:
    - Generate complete test JSON object:
      ```javascript
      {
        meta: { name, description, created, version, skip, needsRerecord },
        setup: { seed, turnsPerCycle, targetCycles, meemops, food, meat },
-       expectedOutcomes: [ ... ]
+       steps: [
+         { cycle: 1, turn: 1, meemops: [...], food: [...], events: [...] },
+         { cycle: 1, turn: 2, meemops: [...], food: [...], events: [...] },
+         ...
+       ],
+       cycleSummaries: [
+         { afterCycle: 1, totalAlive: X, totalDead: Y, reproductions: Z },
+         ...
+       ]
      }
      ```
    - Prompt for test name and description
-   - Format as markdown with embedded JSON
-   - Offer download as .md file
-
-9. Create markdown template generator:
-   - Generate markdown structure with placeholders
-   - Embed JSON in code block
-   - Include sections for "What We're Testing", "Setup", "Expected Behavior"
+   - Export as pure JSON file (.json extension)
+   - Offer download
 
 ### Files to Modify
 - Create: `test-recorder.js` (or add to `sketch.js`)
@@ -243,8 +252,9 @@ This plan outlines the implementation of a deterministic replay testing system f
 ### Acceptance Criteria
 - Can start and stop recording
 - Recording captures initial state correctly
-- Outcomes are captured at end of each cycle
-- Can export recording as markdown file with JSON
+- Every step is captured during recording
+- Cycle summaries are captured at end of each cycle
+- Can export recording as JSON file
 - Recording indicator visible during recording
 
 ---
@@ -436,33 +446,13 @@ Each phase builds on the previous and can be tested independently.
 
 ## Test File Format Reference
 
-### Markdown Structure
+### JSON Structure
 
-```markdown
-# Test: [Short descriptive name]
-
-## What We're Testing
-
-[Human-readable description of the behavior being verified]
-
-## Setup
-
-- [Bullet points describing initial conditions]
-- [Meemop positions and traits]
-- [Food placement]
-
-## Expected Behavior
-
-1. [Step-by-step what should happen]
-2. [...]
-
-## Recording
-
-​```json
+```json
 {
   "meta": {
     "name": "test-name-kebab-case",
-    "description": "Same as What We're Testing section",
+    "description": "Human-readable description of the behavior being verified",
     "created": "2026-01-05",
     "version": 1,
     "skip": false,
@@ -472,6 +462,7 @@ Each phase builds on the previous and can be tested independently.
     "seed": 12345,
     "turnsPerCycle": 5,
     "targetCycles": 1,
+    "gridSize": 20,
     "meemops": [
       {
         "id": "m0",
@@ -479,7 +470,8 @@ Each phase builds on the previous and can be tested independently.
         "y": 2,
         "homeX": 0,
         "homeY": 2,
-        "traits": { "greed": 0, "speed": 0 }
+        "traits": { "greed": 0, "speed": 0 },
+        "binaryTraits": {}
       }
     ],
     "food": [
@@ -487,24 +479,55 @@ Each phase builds on the previous and can be tested independently.
     ],
     "meat": []
   },
-  "expectedOutcomes": [
+  "steps": [
     {
-      "afterCycle": 1,
+      "cycle": 1,
+      "turn": 1,
       "meemops": [
         {
           "id": "m0",
-          "alive": true,
-          "food": 1,
-          "isHome": true
+          "x": 0,
+          "y": 2,
+          "food": 0,
+          "isHome": true,
+          "isDead": false
         }
       ],
+      "food": [
+        { "x": 2, "y": 2 }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 2,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 1,
+          "y": 2,
+          "food": 0,
+          "isHome": false,
+          "isDead": false
+        }
+      ],
+      "food": [
+        { "x": 2, "y": 2 }
+      ],
+      "meat": [],
+      "events": []
+    }
+  ],
+  "cycleSummaries": [
+    {
+      "afterCycle": 1,
       "totalAlive": 1,
       "totalDead": 0,
       "reproductions": 0
     }
   ]
 }
-​```
 ```
 
 ---
