@@ -67,7 +67,7 @@ class Meemop {
         
         // Spectrum traits (-1, 0, or +1)
         this.traits = {
-            diet: traits.diet !== undefined ? traits.diet : 0,           // -1=herbivore, 0=omnivore, +1=carnivore
+            diet: traits.diet !== undefined ? traits.diet : -1,           // -1=herbivore, 0=omnivore, +1=carnivore (default herbivore)
             speed: traits.speed !== undefined ? traits.speed : 0,       // -1=slow, 0=normal, +1=fast
             greed: traits.greed !== undefined ? traits.greed : 0,       // -1=kind, 0=normal, +1=greedy
             sense: traits.sense !== undefined ? traits.sense : 0,        // -1=oblivious, 0=normal, +1=sensible
@@ -126,6 +126,20 @@ class Meemop {
         this.color = this.generateColor();
         this.eyeOffset = random(-1, 1);     // Slight variation
         this.bobOffset = random(0, TWO_PI); // Animation offset
+        
+        // Tint for visual variation (inherited by descendants)
+        // Generate random tint if not provided (new mee-mop)
+        // If provided, use it (descendant inheriting parent's tint)
+        if (traits.tint !== undefined) {
+            this.tint = traits.tint; // Inherit from parent
+        } else {
+            // Generate random tint: small RGB offsets (-20 to +20)
+            this.tint = {
+                r: random(-20, 20),
+                g: random(-20, 20),
+                b: random(-20, 20)
+            };
+        }
         
         // Register in occupancy grid
         setOccupied(x, y, this);
@@ -877,10 +891,11 @@ class Meemop {
             for (let i = 0; i < numOffspring; i++) {
                 let spawnBurrow = findNearestAvailableBurrow(this.homeX, this.homeY);
                 if (spawnBurrow) {
-                    // Inherit traits from parent (both spectrum and binary)
+                    // Inherit traits from parent (both spectrum and binary) and tint
                     let inheritedTraits = {
                         ...this.traits,        // Spectrum traits
-                        ...this.binaryTraits   // Binary traits
+                        ...this.binaryTraits,  // Binary traits
+                        tint: this.tint        // Inherit parent's tint
                     };
                     let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                     offspring.push(child);
@@ -903,9 +918,13 @@ class Meemop {
                 for (let i = 0; i < numOffspring; i++) {
                     let spawnBurrow = findNearestAvailableBurrow(this.homeX, this.homeY);
                     if (spawnBurrow) {
-                        let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, {
-                            ...this.traits  // Copy traits (for now)
-                        });
+                        // Inherit traits and tint from parent
+                        let inheritedTraits = {
+                            ...this.traits,        // Spectrum traits
+                            ...this.binaryTraits,  // Binary traits
+                            tint: this.tint        // Inherit parent's tint
+                        };
+                        let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                         offspring.push(child);
                     }
                 }
@@ -1038,6 +1057,55 @@ class Meemop {
     }
     
     /**
+     * Apply tint to a color
+     */
+    applyTint(baseColor) {
+        let r = constrain(red(baseColor) + this.tint.r, 0, 255);
+        let g = constrain(green(baseColor) + this.tint.g, 0, 255);
+        let b = constrain(blue(baseColor) + this.tint.b, 0, 255);
+        return color(r, g, b);
+    }
+    
+    /**
+     * Get color for top circle based on Diet trait
+     */
+    getDietColor() {
+        let baseColor;
+        if (this.traits.diet === -1) {
+            baseColor = color(100, 200, 100); // Light green (herbivore)
+        } else if (this.traits.diet === 1) {
+            baseColor = color(220, 100, 100); // Light red (carnivore)
+        } else {
+            baseColor = color(255, 220, 100); // Yellow/gold (omnivore)
+        }
+        return this.applyTint(baseColor);
+    }
+    
+    /**
+     * Get color for bottom circle based on behavior/temperament traits
+     */
+    getBehaviorColor() {
+        let baseColor;
+        // Check for aggressive traits
+        if (this.binaryTraits.cannibalism || this.binaryTraits.territorial) {
+            baseColor = color(200, 100, 100); // Reddish (aggressive)
+        }
+        // Check for passive traits
+        else if (this.binaryTraits.timid || this.traits.greed === -1) {
+            baseColor = color(100, 150, 200); // Blueish (passive)
+        }
+        // Check for Smart trait
+        else if (this.binaryTraits.smart) {
+            baseColor = color(255, 200, 100); // Gold/yellow
+        }
+        // Default: brown (neutral)
+        else {
+            baseColor = color(150, 100, 50); // Brown (neutral)
+        }
+        return this.applyTint(baseColor);
+    }
+    
+    /**
      * Draw this mee-mop
      */
     draw() {
@@ -1077,6 +1145,17 @@ class Meemop {
         let finalAlpha = min(deathAlpha, birthAlpha);
         let finalScale = deathScale * birthScale;
         
+        // Strength trait affects size
+        let strengthScale = 1.0;
+        if (this.traits.strength === -1) {
+            strengthScale = 0.85; // Weak: smaller
+        } else if (this.traits.strength === 1) {
+            strengthScale = 1.15; // Strong: larger
+        }
+        
+        // Apply strength scaling to final scale
+        finalScale *= strengthScale;
+        
         // Bobbing animation (only if not dying)
         let bob = 0;
         if (!this.isDying) {
@@ -1084,76 +1163,77 @@ class Meemop {
         }
         screenY += bob;
         
+        // Circle size (both circles same size)
+        let circleSize = CELL_SIZE * 0.6;
+        
+        // Vertical offset for stacking (overlap by ~30% of diameter)
+        // If overlap is 30% of diameter, centers are 70% of diameter apart
+        // So offset = 0.7 * diameter / 2 = 0.35 * diameter
+        let verticalOffset = circleSize * 0.35;
+        
         // Apply transformations
         push();
         translate(screenX, screenY);
         rotate(deathRotation);
         scale(finalScale);
         
-        // Body with alpha
         colorMode(RGB, 255);
-        fill(red(this.color), green(this.color), blue(this.color), finalAlpha);
-        noStroke();
-        ellipse(0, 0, CELL_SIZE * 0.7, CELL_SIZE * 0.6);
         
-        // Eyes (only if not dying or if early in death animation)
-        if (!this.isDying || this.deathAnimProgress < this.deathAnimDuration * 0.5) {
-            fill(255, 255, 255, finalAlpha);
-            let eyeY = -2;
-            ellipse(-4, eyeY, 8, 8);
-            ellipse(4, eyeY, 8, 8);
+        // Draw bottom circle (behavior/temperament)
+        let behaviorColor = this.getBehaviorColor();
+        fill(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+        noStroke();
+        ellipse(0, verticalOffset, circleSize, circleSize);
+        
+        // Draw top circle (diet)
+        let dietColor = this.getDietColor();
+        fill(red(dietColor), green(dietColor), blue(dietColor), finalAlpha);
+        noStroke();
+        ellipse(0, -verticalOffset, circleSize, circleSize);
+        
+        // Speed indicator (border style) - draw around bottom circle only
+        noFill();
+        if (this.traits.speed === -1) {
+            // Slow: Dashed outline
+            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            strokeWeight(1);
+            drawingContext.setLineDash([3, 3]);
+            ellipse(0, verticalOffset, circleSize * 1.1, circleSize * 1.1);
+            drawingContext.setLineDash([]);
+        } else if (this.traits.speed === 1) {
+            // Fast: Thicker glowing outline
+            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            strokeWeight(2);
+            ellipse(0, verticalOffset, circleSize * 1.1, circleSize * 1.1);
+        } else {
+            // Normal: Solid outline
+            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            strokeWeight(1);
+            ellipse(0, verticalOffset, circleSize * 1.1, circleSize * 1.1);
+        }
+        
+        // Food indicator (small dots)
+        // Green dots for food up to FOOD_NEEDED, yellow dots for extra food
+        if (this.food > 0) {
+            noStroke();
+            let dotCount = min(this.food, 3); // Show up to 3 dots
+            let baseFood = min(this.food, FOOD_NEEDED); // Green dots for base food
+            let extraFood = max(0, this.food - FOOD_NEEDED); // Yellow dots for extra
             
-            // Pupils (look towards movement direction or food)
-            fill(30, 30, 30, finalAlpha);
-            let pupilOffsetX = 0;
-            let pupilOffsetY = 0;
-            
-            if (this.isReturning) {
-                pupilOffsetX = (this.homeX - this.x) > 0 ? 1 : -1;
-                pupilOffsetY = (this.homeY - this.y) > 0 ? 1 : -1;
+            // Draw green dots first (for FOOD_NEEDED)
+            colorMode(RGB, 255);
+            fill(red(COLOR_FOOD), green(COLOR_FOOD), blue(COLOR_FOOD), finalAlpha);
+            for (let i = 0; i < min(baseFood, dotCount); i++) {
+                ellipse(-6 + i * 6, CELL_SIZE * 0.35, 5, 5);
             }
             
-            ellipse(-4 + pupilOffsetX, eyeY + pupilOffsetY, 4, 4);
-            ellipse(4 + pupilOffsetX, eyeY + pupilOffsetY, 4, 4);
-            
-            // Happy or worried expression
-            if (this.food >= FOOD_NEEDED || this.isHome) {
-                // Happy smile
-                noFill();
-                stroke(80, 80, 80, finalAlpha);
-                strokeWeight(1.5);
-                arc(0, 3, 8, 6, 0, PI);
-            } else {
-                // Worried
-                noFill();
-                stroke(80, 80, 80, finalAlpha);
-                strokeWeight(1.5);
-                arc(0, 6, 6, 4, PI, TWO_PI);
-            }
-            
-            // Food indicator (small dots)
-            // Green dots for food up to FOOD_NEEDED, yellow dots for extra food
-            if (this.food > 0) {
-                noStroke();
-                let dotCount = min(this.food, 3); // Show up to 3 dots
-                let baseFood = min(this.food, FOOD_NEEDED); // Green dots for base food
-                let extraFood = max(0, this.food - FOOD_NEEDED); // Yellow dots for extra
-                
-                // Draw green dots first (for FOOD_NEEDED)
-                colorMode(RGB, 255);
-                fill(red(COLOR_FOOD), green(COLOR_FOOD), blue(COLOR_FOOD), finalAlpha);
-                for (let i = 0; i < min(baseFood, dotCount); i++) {
-                    ellipse(-6 + i * 6, CELL_SIZE * 0.35, 5, 5);
-                }
-                
-                // Draw yellow dots on top for extra food
-                if (extraFood > 0) {
-                    fill(255, 255, 0, finalAlpha); // Yellow
-                    let startIndex = baseFood;
-                    let extraDotCount = min(extraFood, dotCount - baseFood);
-                    for (let i = 0; i < extraDotCount; i++) {
-                        ellipse(-6 + (startIndex + i) * 6, CELL_SIZE * 0.35, 5, 5);
-                    }
+            // Draw yellow dots on top for extra food
+            if (extraFood > 0) {
+                fill(255, 255, 0, finalAlpha); // Yellow
+                let startIndex = baseFood;
+                let extraDotCount = min(extraFood, dotCount - baseFood);
+                for (let i = 0; i < extraDotCount; i++) {
+                    ellipse(-6 + (startIndex + i) * 6, CELL_SIZE * 0.35, 5, 5);
                 }
             }
         }
