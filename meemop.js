@@ -179,14 +179,24 @@ class Meemop {
     /**
      * Get number of movement steps per turn based on speed trait
      * Phase 4: -1 = 1 step, 0 = 2 steps, +1 = 4 steps
+     * Weak mee-mops (strength -1) get +1 extra step
      */
     getStepsPerTurn() {
+        let baseSteps;
         if (this.traits.speed === -1) {
-            return 1;  // Slow
+            baseSteps = 1;  // Slow
         } else if (this.traits.speed === 1) {
-            return 4;  // Fast
+            baseSteps = 4;  // Fast
+        } else {
+            baseSteps = 2;  // Normal
         }
-        return 2;  // Normal
+        
+        // Weak mee-mops get an extra step
+        if (this.traits.strength === -1) {
+            baseSteps += 1;
+        }
+        
+        return baseSteps;
     }
     
     /**
@@ -271,14 +281,27 @@ class Meemop {
         // Only happens early in cycle (turns 1-2)
         if (currentTurn > 2) return -100;
         
-        // Must have enough food already
-        if (this.food < this.calculateFoodGoal()) return -100;
+        let foodGoal = this.calculateFoodGoal();
+        
+        // Must have enough food already (unless greedy with 1 food - they can stockpile to get to 2)
+        // Greedy mee-mops can stockpile with 1 food to reach their goal of 2
+        if (this.food < foodGoal) {
+            // Allow greedy mee-mops with 1 food to stockpile
+            if (!(this.traits.greed === 1 && this.food === 1)) {
+                return -100;
+            }
+        }
         
         // Base priority for stockpiling early in cycle
         priority += 40;
         
         // +30 priority on turns 1 and 2 each cycle
         if (currentTurn === 1 || currentTurn === 2) {
+            priority += 30;
+        }
+        
+        // Greedy mee-mops (+30 priority to STOCKPILE when food < 2)
+        if (this.traits.greed === 1 && this.food < 2) {
             priority += 30;
         }
         
@@ -307,6 +330,11 @@ class Meemop {
         let foodGoal = this.calculateFoodGoal();
         if (this.food < foodGoal) {
             priority += 50;  // Strong need for food
+        }
+        
+        // Greedy mee-mops (+30 priority to FORAGE when food < 2)
+        if (this.traits.greed === 1 && this.food < 2) {
+            priority += 30;
         }
         
         // Check if food is in detection range
@@ -363,11 +391,19 @@ class Meemop {
         // Can't return home if already home (should be ASLEEP)
         if (this.isHome) return -100;
         
+        let foodGoal = this.calculateFoodGoal();
+        
+        // Greedy mee-mops should NOT return home if food < 2 (foodGoal)
+        // Set very low priority to prevent returning home without enough food
+        if (this.traits.greed === 1 && this.food < foodGoal) {
+            priority -= 50;  // Strongly discourage returning home without enough food
+        }
+        
         // Base priority is low - only return home if conditions are met
         priority += 10;
         
         // Much higher priority if have enough food
-        if (this.food >= this.calculateFoodGoal()) {
+        if (this.food >= foodGoal) {
             priority += 80;  // Strong reason to return home
         }
         
@@ -376,13 +412,25 @@ class Meemop {
         let distanceFromHome = this.manhattanDistance(this.x, this.y, this.homeX, this.homeY);
         
         // If we can barely make it home in time
+        // BUT only if we have enough food (or are not greedy)
         if (turnsRemaining <= distanceFromHome) {
-            priority += 70;  // Must hurry home
+            if (this.food >= foodGoal || this.traits.greed !== 1) {
+                priority += 70;  // Must hurry home
+            } else {
+                // Greedy without enough food: don't rush home, keep foraging
+                priority -= 30;
+            }
         }
         
         // Very high priority if almost end of cycle
+        // BUT only if we have enough food (or are not greedy)
         if (turnsRemaining <= 1) {
-            priority += 60;  // Last chance to get home
+            if (this.food >= foodGoal || this.traits.greed !== 1) {
+                priority += 60;  // Last chance to get home
+            } else {
+                // Greedy without enough food: don't rush home, keep foraging
+                priority -= 30;
+            }
         }
         
         return priority;
@@ -1154,6 +1202,7 @@ class Meemop {
     
     /**
      * Get color for bottom circle based on behavior/temperament traits
+     * Greed +1 adds yellow tint, Greed -1 adds pink tint
      */
     getBehaviorColor() {
         let baseColor;
@@ -1161,8 +1210,8 @@ class Meemop {
         if (this.binaryTraits.cannibalism || this.binaryTraits.territorial) {
             baseColor = color(200, 100, 100); // Reddish (aggressive)
         }
-        // Check for passive traits
-        else if (this.binaryTraits.timid || this.traits.greed === -1) {
+        // Check for passive traits (but greed -1 will override with pink tint)
+        else if (this.binaryTraits.timid) {
             baseColor = color(100, 150, 200); // Blueish (passive)
         }
         // Check for Smart trait
@@ -1173,7 +1222,32 @@ class Meemop {
         else {
             baseColor = color(150, 100, 50); // Brown (neutral)
         }
-        return this.applyTint(baseColor);
+        
+        // Apply greed-based tints to the bottom circle
+        let finalColor = baseColor;
+        if (this.traits.greed === 1) {
+            // Greedy: Add pronounced yellow tint
+            let r = red(baseColor);
+            let g = green(baseColor);
+            let b = blue(baseColor);
+            // Blend with yellow (255, 255, 0) - 60% yellow, 40% base
+            r = Math.round(r * 0.4 + 255 * 0.6);
+            g = Math.round(g * 0.4 + 255 * 0.6);
+            b = Math.round(b * 0.4 + 0 * 0.6);
+            finalColor = color(r, g, b);
+        } else if (this.traits.greed === -1) {
+            // Kind/Generous: Add pink tint
+            let r = red(baseColor);
+            let g = green(baseColor);
+            let b = blue(baseColor);
+            // Blend with pink (255, 192, 203) - 60% pink, 40% base
+            r = Math.round(r * 0.4 + 255 * 0.6);
+            g = Math.round(g * 0.4 + 192 * 0.6);
+            b = Math.round(b * 0.4 + 203 * 0.6);
+            finalColor = color(r, g, b);
+        }
+        
+        return this.applyTint(finalColor);
     }
     
     /**
