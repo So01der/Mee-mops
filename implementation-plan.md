@@ -192,12 +192,14 @@ This plan outlines the incremental implementation of the trait system described 
 **Goal:** Enable meemop-on-meemop interactions.
 
 ### Tasks
-1. Add health property to Meemop
+1. Mee-mops should have HP. Their base HP is 2. If it is less then two, they are injured and have a scratch mark on their top half. If it is 0, they die. They gain 1 HP every cycle they survive, but may not exceed 2.
 2. Implement collision detection between meemops
 3. Implement basic combat resolution:
-   - Compare strength traits
-   - Roll dice for outcome
-   - Apply damage
+   - Combat should take place over multiple rounds
+   - I think I want the system to take the attack power of the first combatant and divide it by the power of the second combatant. Then do the same for the second combatant. Each result is divided by the sum of both results and the results is the chance of each Mee-mop winning the round.
+   - The loser of the round loses one HP. The battle continues until three rounds have been finished or one of the combatants is dead.
+   e.g. The attacker has an attack power of 10, and so does the defender. They both have 1/2 chance of winning hte round, or 50%.
+   Or the attacker has an attack power of 10, but the defender has an attack power of 20. The Defender has a 2/3 cchancee of winning, while the attacker has only 1/3.
 4. Implement death from combat (use existing death system)
 5. Update HUNT state to actually chase and attack
 6. Update FLEE state to run from threats
