@@ -319,6 +319,17 @@ class Meemop {
         // Can't forage if at home with enough food (should be ASLEEP)
         if (this.isHome && this.food >= FOOD_NEEDED) return -100;
         
+        // Check if food is detected
+        let nearestFood = this.findNearestFood();
+        
+        // If at home and no food detected, prefer wander instead
+        if (this.isHome && !nearestFood) return -100;
+        
+        // If no food detected, lower priority (wander should be preferred)
+        if (!nearestFood) {
+            priority -= 5;  // Lower than wander's base priority when no food detected
+        }
+        
         // Gain 1 P every turn (turn 1 +1, turn 2 +2, turn 3 +3, etc.)
         priority += currentTurn;
         
@@ -332,8 +343,8 @@ class Meemop {
     calculateWanderPriority(currentTurn, turnsPerCycle = 5) {
         let priority = 1;  // Base priority
         
-        // Can't wander if at home
-        if (this.isHome) return -100;
+        // Can't wander if at home with enough food (should be ASLEEP)
+        if (this.isHome && this.food >= FOOD_NEEDED) return -100;
         
         // Check if food is in sensory range
         let nearestFood = this.findNearestFood();
@@ -396,11 +407,11 @@ class Meemop {
     calculateFleePriority() {
         let priority = -100; // Base low priority (disabled by default)
         
-        // Phase 5: Timid trait - add +110 priority when cardinally adjacent to another meemop
+        // Timid trait - add +10 priority when cardinally adjacent to another meemop
         if (this.binaryTraits.timid) {
             let adjacentMeemops = this.findCardinallyAdjacentMeemops();
             if (adjacentMeemops.length > 0) {
-                priority += 110; // High priority to flee when adjacent to others
+                priority += 10; // +10 priority to flee when adjacent to others
             }
         }
         
@@ -790,6 +801,11 @@ class Meemop {
             
             // Check if walkable (not blocked by rock or blocked burrow) and not occupied
             if (isWalkable(newX, newY) && !isOccupied(newX, newY)) {
+                // Check if trying to move into a burrow (and if this state allows it)
+                if (getTile(newX, newY) === TILE_BURROW && !this.canMoveIntoBurrow()) {
+                    continue; // Skip this direction - cannot move into burrow in this state
+                }
+                
                 // Phase 5: Timid trait - don't move next to another meemop
                 if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(newX, newY)) {
                     continue; // Skip this direction
@@ -853,6 +869,17 @@ class Meemop {
                 
                 // Try to move in preferred direction
                 if (isWalkable(preferredX, preferredY) && !isOccupied(preferredX, preferredY)) {
+                    // Check if trying to move into a burrow (and if this state allows it)
+                    if (getTile(preferredX, preferredY) === TILE_BURROW && !this.canMoveIntoBurrow()) {
+                        // Can't move into burrow, try alternatives
+                        let moved = this.tryAlternativeMove(preferredX, preferredY);
+                        if (!moved) {
+                            // Can't move away, try random wander
+                            this.wander();
+                        }
+                        continue;
+                    }
+                    
                     // Phase 5: Timid trait - don't move next to another meemop
                     if (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, preferredY)) {
                         clearOccupied(this.x, this.y);
@@ -937,6 +964,11 @@ class Meemop {
                 let newY = this.y + dir.dy;
                 
                 if (isWalkable(newX, newY) && !isOccupied(newX, newY)) {
+                    // Check if trying to move into a burrow (and if this state allows it)
+                    if (getTile(newX, newY) === TILE_BURROW && !this.canMoveIntoBurrow()) {
+                        continue; // Skip this direction - cannot move into burrow in this state
+                    }
+                    
                     clearOccupied(this.x, this.y);
                     this.x = newX;
                     this.y = newY;
@@ -962,10 +994,18 @@ class Meemop {
     
     /**
      * Check if a position would be adjacent to another meemop (for Timid trait)
+     * Only checks mee-mops within detection range (mee-mops the timid mee-mop "knows" are there)
      */
     wouldBeAdjacentToMeemop(newX, newY) {
+        let detectionRange = this.getDetectionRange();
+        
         for (let meemop of meemops) {
             if (meemop === this || meemop.isDead || meemop.isDying) continue;
+            
+            // Only check mee-mops within detection range (mee-mops this mee-mop "knows" are there)
+            let dist = abs(meemop.x - this.x) + abs(meemop.y - this.y);
+            if (dist > detectionRange) continue;
+            
             // Check if new position would be cardinally adjacent
             let dx = abs(newX - meemop.x);
             let dy = abs(newY - meemop.y);
@@ -974,6 +1014,23 @@ class Meemop {
             }
         }
         return false;
+    }
+    
+    /**
+     * Check if this mee-mop can move into a burrow based on current state
+     * STOCKPILE, FORAGE, HUNT, and WANDER states cannot move into burrows
+     * Other states (ASLEEP, RETURN_HOME, FLEE) can move into burrows
+     */
+    canMoveIntoBurrow() {
+        // States that cannot move into burrows
+        if (this.state === STATE_STOCKPILE || 
+            this.state === STATE_FORAGE || 
+            this.state === STATE_HUNT || 
+            this.state === STATE_WANDER) {
+            return false;
+        }
+        // Other states can move into burrows
+        return true;
     }
     
     /**
@@ -995,6 +1052,7 @@ class Meemop {
         if (abs(dx) > abs(dy)) {
             // Prefer horizontal movement
             if (isWalkable(preferredX, this.y) && !isOccupied(preferredX, this.y) && 
+                (getTile(preferredX, this.y) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
                 (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
                 newX = preferredX;
             } else {
@@ -1006,6 +1064,7 @@ class Meemop {
         } else if (dy !== 0) {
             // Prefer vertical movement
             if (isWalkable(this.x, preferredY) && !isOccupied(this.x, preferredY) && 
+                (getTile(this.x, preferredY) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
                 (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(this.x, preferredY))) {
                 newY = preferredY;
             } else {
@@ -1017,6 +1076,7 @@ class Meemop {
         } else if (dx !== 0) {
             // Only horizontal option
             if (isWalkable(preferredX, this.y) && !isOccupied(preferredX, this.y) && 
+                (getTile(preferredX, this.y) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
                 (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
                 newX = preferredX;
             } else {
@@ -1063,6 +1123,11 @@ class Meemop {
         // Try each alternative
         for (let alt of alternatives) {
             if (isWalkable(alt.x, alt.y) && !isOccupied(alt.x, alt.y)) {
+                // Check if trying to move into a burrow (and if this state allows it)
+                if (getTile(alt.x, alt.y) === TILE_BURROW && !this.canMoveIntoBurrow()) {
+                    continue; // Skip this direction - cannot move into burrow in this state
+                }
+                
                 // Phase 5: Timid trait - don't move next to another meemop
                 if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(alt.x, alt.y)) {
                     continue; // Skip this direction
