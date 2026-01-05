@@ -1177,6 +1177,59 @@ class Meemop {
     }
     
     /**
+     * Get border color based on trait indicators
+     * Fast (speed +1) = Blue, Fertile (fertility +1) = Orange, Infertile (fertility -1) = Gray
+     * Sensible (sense +1) = Dark green
+     * Blends colors if multiple traits are present
+     */
+    getBorderColor() {
+        let colors = [];
+        let weights = [];
+        
+        // Fast (speed +1) → Blue
+        if (this.traits.speed === 1) {
+            colors.push(color(100, 150, 255)); // Blue
+            weights.push(1);
+        }
+        
+        // Fertile (fertility +1) → Orange
+        if (this.traits.fertility === 1) {
+            colors.push(color(255, 165, 0)); // Orange
+            weights.push(1);
+        }
+        
+        // Infertile (fertility -1) → Gray
+        if (this.traits.fertility === -1) {
+            colors.push(color(128, 128, 128)); // Gray
+            weights.push(1);
+        }
+        
+        // Sensible (sense +1) → Dark green
+        if (this.traits.sense === 1) {
+            colors.push(color(0, 100, 0)); // Dark green
+            weights.push(1);
+        }
+        
+        // If no trait indicators, use default (behavior color)
+        if (colors.length === 0) {
+            return this.getBehaviorColor();
+        }
+        
+        // Blend colors together
+        let totalWeight = weights.reduce((sum, w) => sum + w, 0);
+        let r = 0, g = 0, b = 0;
+        
+        for (let i = 0; i < colors.length; i++) {
+            let weight = weights[i] / totalWeight;
+            r += red(colors[i]) * weight;
+            g += green(colors[i]) * weight;
+            b += blue(colors[i]) * weight;
+        }
+        
+        return color(Math.round(r), Math.round(g), Math.round(b));
+    }
+    
+    /**
      * Draw this mee-mop
      */
     draw() {
@@ -1256,15 +1309,15 @@ class Meemop {
         noStroke();
         ellipse(0, verticalOffset, circleSize, circleSize);
         
-        // Speed indicator (border style) - draw around bottom circle only, bottom portion only
-        // Calculate the angle where circles overlap to only draw outline below that point
-        // The overlap point is approximately at the top of the bottom circle
-        // Draw arc from -PI/2 (left) to PI/2 (right), but only the bottom half
+        // Border color based on trait indicators (fast, fertile, sensible)
+        // Border style still based on speed trait
         noFill();
         let outlineSize = circleSize * 1.1;
+        let borderColor = this.getBorderColor();
+        
         if (this.traits.speed === -1) {
             // Slow: Dashed outline (bottom portion only)
-            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            stroke(red(borderColor), green(borderColor), blue(borderColor), finalAlpha);
             strokeWeight(1);
             drawingContext.setLineDash([3, 3]);
             // Draw bottom arc: from 0 to PI (bottom half of circle)
@@ -1272,13 +1325,13 @@ class Meemop {
             drawingContext.setLineDash([]);
         } else if (this.traits.speed === 1) {
             // Fast: Thicker glowing outline (bottom portion only)
-            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            stroke(red(borderColor), green(borderColor), blue(borderColor), finalAlpha);
             strokeWeight(2);
             // Draw bottom arc: from 0 to PI (bottom half of circle)
             arc(0, verticalOffset, outlineSize, outlineSize, 0, PI);
         } else {
             // Normal: Solid outline (bottom portion only)
-            stroke(red(behaviorColor), green(behaviorColor), blue(behaviorColor), finalAlpha);
+            stroke(red(borderColor), green(borderColor), blue(borderColor), finalAlpha);
             strokeWeight(1);
             // Draw bottom arc: from 0 to PI (bottom half of circle)
             arc(0, verticalOffset, outlineSize, outlineSize, 0, PI);
