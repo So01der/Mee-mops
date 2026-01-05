@@ -266,7 +266,7 @@ function stepTurn() {
                 let startY = meemops[meemopIndex].y;
                 
                 // Execute turn logic (this updates x, y immediately)
-                meemops[meemopIndex].takeTurn(currentTurn, true); // Pass true to record instead of animate
+                meemops[meemopIndex].takeTurn(currentTurn, true, currentCycle); // Pass true to record instead of animate
                 
                 // If position changed, add to animation queue
                 if (meemops[meemopIndex].x !== startX || meemops[meemopIndex].y !== startY) {

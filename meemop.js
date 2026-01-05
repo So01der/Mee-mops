@@ -41,6 +41,11 @@ class Meemop {
         this.stayingHomeThisCycle = false;  // Stay home for entire cycle if has extra food
         this.state = STATE_ASLEEP;  // Current behavior state
         
+        // Phase 6: Combat system - HP
+        this.hp = traits.hp !== undefined ? traits.hp : 2;  // Base HP is 2, max 2
+        this.maxHp = 2;
+        this.hasCombatThisTurn = false;  // Track if this meemop has already fought this turn
+        
         // Animation state
         this.animating = false;
         this.animStartX = x;
@@ -405,6 +410,7 @@ class Meemop {
     
     /**
      * Calculate priority for FLEE state
+     * Phase 6: Detect stronger enemies nearby
      */
     calculateFleePriority() {
         let priority = -100; // Base low priority (disabled by default)
@@ -417,20 +423,280 @@ class Meemop {
             }
         }
         
-        // TODO: Add more flee conditions when combat system is added
+        // Phase 6: Detect stronger enemies nearby
+        let nearbyMeemops = this.findNearbyMeemops();
+        let strongerEnemies = 0;
+        for (let meemop of nearbyMeemops) {
+            if (meemop.getAttackPower() > this.getAttackPower()) {
+                strongerEnemies++;
+            }
+        }
+        
+        if (strongerEnemies > 0) {
+            priority += 50; // High priority to flee from stronger enemies
+        }
+        
+        // Phase 6: Low HP increases flee priority
+        if (this.hp < this.maxHp) {
+            priority += 30; // Injured meemops more likely to flee
+        }
+        
         return priority;
     }
     
     /**
-     * Calculate priority for HUNT state (stub for future use)
+     * Calculate priority for HUNT state
+     * Phase 6: Detect weaker prey nearby (carnivores and cannibals)
      */
     calculateHuntPriority() {
-        // TODO: Implement when combat system is added
-        // For now, check if carnivore/cannibal with weaker prey nearby
-        let nearbyMeemops = this.findNearbyMeemops();
+        let priority = -100; // Base low priority (disabled by default)
         
-        // Stub: return low priority for now
-        return -100;
+        // Only carnivores and cannibals can hunt
+        if (this.traits.diet !== 1 && !this.binaryTraits.cannibalism) {
+            return priority;
+        }
+        
+        // Find weaker prey nearby
+        let nearbyMeemops = this.findNearbyMeemops();
+        let weakerPrey = [];
+        
+        for (let meemop of nearbyMeemops) {
+            // Only hunt if we're stronger than the target
+            if (this.getAttackPower() > meemop.getAttackPower()) {
+                weakerPrey.push(meemop);
+            }
+        }
+        
+        if (weakerPrey.length > 0) {
+            priority += 20; // Base priority for hunting
+            // Higher priority if we're much stronger
+            for (let prey of weakerPrey) {
+                let powerDiff = this.getAttackPower() - prey.getAttackPower();
+                if (powerDiff >= 10) {
+                    priority += 10; // Much stronger = higher priority
+                }
+            }
+        }
+        
+        return priority;
+    }
+    
+    /**
+     * Find the nearest weaker prey for hunting
+     * Phase 6: Returns the nearest meemop that is weaker than this one
+     */
+    findNearestPrey() {
+        let nearest = null;
+        let nearestDist = Infinity;
+        let detectionRange = this.getDetectionRange();
+        
+        for (let meemop of meemops) {
+            if (meemop === this || meemop.isDead || meemop.isDying) continue;
+            
+            // Only hunt if we're stronger
+            if (this.getAttackPower() <= meemop.getAttackPower()) continue;
+            
+            let dist = this.manhattanDistance(meemop.x, meemop.y, this.x, this.y);
+            if (dist <= detectionRange && dist < nearestDist) {
+                nearestDist = dist;
+                nearest = meemop;
+            }
+        }
+        
+        return nearest;
+    }
+    
+    /**
+     * Phase 6: Combat resolution system
+     * Resolves combat between two meemops using probability-based rounds
+     * @param {Meemop} attacker - The attacking meemop
+     * @param {Meemop} defender - The defending meemop
+     * @param {number} currentCycle - Current cycle number
+     * @param {number} currentTurn - Current turn number
+     * @returns {Meemop|null} - The winner, or null if both survive
+     */
+    static resolveCombat(attacker, defender, currentCycle, currentTurn) {
+        const MAX_ROUNDS = 3;
+        let attackerHp = attacker.hp;
+        let defenderHp = defender.hp;
+        
+        for (let round = 0; round < MAX_ROUNDS; round++) {
+            // Check if either is dead
+            if (attackerHp <= 0) {
+                // Defender wins
+                attacker.hp = 0;
+                if (attacker.hp <= 0) {
+                    attacker.die(currentCycle, currentTurn);
+                }
+                defender.hp = defenderHp;
+                return defender;
+            }
+            if (defenderHp <= 0) {
+                // Attacker wins
+                defender.hp = 0;
+                if (defender.hp <= 0) {
+                    defender.die(currentCycle, currentTurn);
+                }
+                attacker.hp = attackerHp;
+                return attacker;
+            }
+            
+            // Calculate win probabilities for this round
+            let attackerPower = attacker.getAttackPower();
+            let defenderPower = defender.getAttackPower();
+            
+            // Probability calculation: power1/defenderPower and power2/attackerPower
+            // Then normalize by sum
+            let attackerRatio = attackerPower / defenderPower;
+            let defenderRatio = defenderPower / attackerPower;
+            let totalRatio = attackerRatio + defenderRatio;
+            
+            let attackerWinChance = attackerRatio / totalRatio;
+            let defenderWinChance = defenderRatio / totalRatio;
+            
+            // Determine round winner
+            if (randomChance(attackerWinChance)) {
+                // Attacker wins this round
+                defenderHp -= 1;
+            } else {
+                // Defender wins this round
+                attackerHp -= 1;
+            }
+        }
+        
+        // After 3 rounds, update HP and check for deaths
+        attacker.hp = attackerHp;
+        defender.hp = defenderHp;
+        
+        if (attacker.hp <= 0) {
+            attacker.die(currentCycle, currentTurn);
+            return defender;
+        }
+        if (defender.hp <= 0) {
+            defender.die(currentCycle, currentTurn);
+            return attacker;
+        }
+        
+        // Both survived
+        return null;
+    }
+    
+    /**
+     * Phase 6: Hunt prey - chase and attack weaker meemops
+     */
+    huntPrey(currentTurn) {
+        let target = this.findNearestPrey();
+        
+        if (target) {
+            // Move towards target
+            let steps = this.getStepsPerTurn();
+            for (let step = 0; step < steps; step++) {
+                // Check if already adjacent (can attack)
+                if (this.isCardinallyAdjacent(target.x, target.y)) {
+                    // Already adjacent, don't move (combat will be handled by collision detection)
+                    break;
+                }
+                
+                // Move towards target
+                this.tryMoveTowards(target.x, target.y);
+                
+                // Re-check if we're now adjacent
+                if (this.isCardinallyAdjacent(target.x, target.y)) {
+                    break;
+                }
+            }
+        } else {
+            // No prey found, wander
+            this.wander();
+        }
+    }
+    
+    /**
+     * Phase 6: Check for combat collisions with cardinally adjacent meemops
+     * Combat triggers when:
+     * - Attacker is in HUNT state and adjacent to weaker prey
+     * - Both are carnivores/cannibals and adjacent
+     * - Territorial meemops attack nearby meemops
+     */
+    checkCombatCollisions(currentCycle, currentTurn) {
+        // Skip if already fought this turn
+        if (this.hasCombatThisTurn) return;
+        
+        let adjacentMeemops = this.findCardinallyAdjacentMeemops();
+        
+        for (let other of adjacentMeemops) {
+            // Skip if either is dead or dying
+            if (other.isDead || other.isDying || this.isDead || this.isDying) continue;
+            
+            // Skip if other has already fought this turn (prevents double combat)
+            if (other.hasCombatThisTurn) continue;
+            
+            // Determine if combat should occur
+            let shouldFight = false;
+            let attacker = this;
+            let defender = other;
+            
+            // Case 1: This meemop is hunting and other is weaker
+            if (this.state === STATE_HUNT && this.getAttackPower() > other.getAttackPower()) {
+                shouldFight = true;
+                attacker = this;
+                defender = other;
+            }
+            // Case 2: Other meemop is hunting and this one is weaker
+            else if (other.state === STATE_HUNT && other.getAttackPower() > this.getAttackPower()) {
+                shouldFight = true;
+                attacker = other;
+                defender = this;
+            }
+            // Case 3: Both are carnivores/cannibals - stronger one attacks
+            else if ((this.traits.diet === 1 || this.binaryTraits.cannibalism) &&
+                     (other.traits.diet === 1 || other.binaryTraits.cannibalism)) {
+                if (this.getAttackPower() > other.getAttackPower()) {
+                    shouldFight = true;
+                    attacker = this;
+                    defender = other;
+                } else if (other.getAttackPower() > this.getAttackPower()) {
+                    shouldFight = true;
+                    attacker = other;
+                    defender = this;
+                }
+            }
+            // Case 4: Territorial trait - attack nearby meemops
+            else if (this.binaryTraits.territorial && this.getAttackPower() > other.getAttackPower()) {
+                shouldFight = true;
+                attacker = this;
+                defender = other;
+            }
+            else if (other.binaryTraits.territorial && other.getAttackPower() > this.getAttackPower()) {
+                shouldFight = true;
+                attacker = other;
+                defender = this;
+            }
+            
+            if (shouldFight) {
+                // Mark both as having fought this turn
+                this.hasCombatThisTurn = true;
+                other.hasCombatThisTurn = true;
+                
+                // Resolve combat
+                let winner = Meemop.resolveCombat(attacker, defender, currentCycle, currentTurn);
+                
+                // Ensure HP doesn't go below 0
+                attacker.hp = max(0, attacker.hp);
+                defender.hp = max(0, defender.hp);
+                
+                // If defender died, attacker may gain food (if carnivore/cannibal)
+                if (defender.isDead || defender.isDying) {
+                    if (attacker.traits.diet === 1 || attacker.binaryTraits.cannibalism) {
+                        // Carnivores/cannibals gain food from kills
+                        attacker.food += 1;
+                    }
+                }
+                
+                // Only process one combat per turn
+                break;
+            }
+        }
     }
     
     /**
@@ -479,9 +745,16 @@ class Meemop {
      * Take a turn - move and interact with the world
      * @param {number} currentTurn - Current turn number in the cycle (1-5)
      * @param {boolean} recordOnly - If true, record movements but don't animate (for deferred animation)
+     * @param {number} currentCycle - Current cycle number (for combat)
      */
-    takeTurn(currentTurn = 1, recordOnly = false) {
+    takeTurn(currentTurn = 1, recordOnly = false, currentCycle = 1) {
         if (this.isDead || this.isDying) return;
+        
+        // Phase 6: Check if HP is 0 or below (die from combat damage)
+        if (this.hp <= 0 && !this.isDying) {
+            this.die(currentCycle, currentTurn);
+            return;
+        }
         
         // Phase 4: Speed +1 death check during turn 5
         // Fast mee-mops must be in a burrow with food by end of turn 5
@@ -493,6 +766,9 @@ class Meemop {
         // Store recordOnly flag for this turn (used by movement functions)
         this._recordOnly = recordOnly;
         this.pendingAnimation = null;
+        
+        // Phase 6: Reset combat flag for new turn
+        this.hasCombatThisTurn = false;
         
         // Get turns per cycle (default 5, but check if available globally)
         const turnsPerCycle = typeof TURNS_PER_CYCLE !== 'undefined' ? TURNS_PER_CYCLE : 5;
@@ -558,17 +834,19 @@ class Meemop {
                 break;
                 
             case STATE_HUNT:
-                // Head towards and attack mee-mops (stub for future)
+                // Phase 6: Chase and attack weaker prey
                 if (this.isHome) {
                     this.isHome = false;
                 }
-                // For now, just move randomly
-                this.wander();
+                this.huntPrey(currentTurn);
                 break;
         }
         
         // Check for food at current position ONLY
         this.checkForFood();
+        
+        // Phase 6: Check for combat collisions (cardinally adjacent meemops)
+        this.checkCombatCollisions(currentCycle, currentTurn);
         
         // Check if arrived at a burrow (update isHome status)
         if (getTile(this.x, this.y) === TILE_BURROW) {
@@ -1272,7 +1550,8 @@ class Meemop {
                         visitedBurrows: [],    // Reset visited burrows for Nomadic
                         originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
                         originalHomeY: spawnBurrow.y,
-                        hasEatenMeat: false    // Reset meat eating status
+                        hasEatenMeat: false,   // Reset meat eating status
+                        hp: 2                  // New mee-mops start with full HP
                     };
                     let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                     offspring.push(child);
@@ -1303,7 +1582,8 @@ class Meemop {
                             visitedBurrows: [],    // Reset visited burrows for Nomadic
                             originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
                             originalHomeY: spawnBurrow.y,
-                            hasEatenMeat: false    // Reset meat eating status
+                            hasEatenMeat: false,    // Reset meat eating status
+                            hp: 2                   // New mee-mops start with full HP
                         };
                         let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                         offspring.push(child);
@@ -1316,6 +1596,11 @@ class Meemop {
         
         // Reset for new cycle
         this.isReturning = false;
+        
+        // Phase 6: HP regeneration - gain 1 HP per cycle survived, max 2
+        if (this.hp < this.maxHp) {
+            this.hp = min(this.hp + 1, this.maxHp);
+        }
         
         // Phase 5: Nomadic trait - select new home burrow at cycle end
         if (this.binaryTraits.nomadic && this.isHome) {
@@ -1723,6 +2008,16 @@ class Meemop {
         fill(red(dietColor), green(dietColor), blue(dietColor), finalAlpha);
         noStroke();
         ellipse(0, -verticalOffset, circleSize, circleSize);
+        
+        // Phase 6: Draw scratch mark on top half if injured (HP < 2)
+        if (this.hp < this.maxHp && !this.isDying) {
+            stroke(100, 0, 0, finalAlpha); // Dark red scratch
+            strokeWeight(2);
+            // Draw diagonal scratch mark on top circle
+            line(-circleSize * 0.3, -verticalOffset - circleSize * 0.2, 
+                 circleSize * 0.3, -verticalOffset + circleSize * 0.2);
+            noStroke();
+        }
         
         // Food indicator (small dots)
         // Green dots for food up to FOOD_NEEDED, yellow dots for extra food
