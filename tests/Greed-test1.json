@@ -1,0 +1,335 @@
+{
+  "meta": {
+    "name": "Greed-test1",
+    "description": "To make sure greedy mee-mops get extra food",
+    "created": "2026-01-05",
+    "version": 1,
+    "skip": false,
+    "needsRerecord": false
+  },
+  "setup": {
+    "seed": 304268168705,
+    "turnsPerCycle": 5,
+    "targetCycles": 1,
+    "gridSize": 16,
+    "turnOrder": [
+      0,
+      1
+    ],
+    "turnDirection": 1,
+    "currentTurnIndex": 1,
+    "meemops": [
+      {
+        "id": "m0",
+        "x": 7,
+        "y": 15,
+        "homeX": 7,
+        "homeY": 15,
+        "traits": {
+          "diet": -1,
+          "speed": 0,
+          "greed": 1,
+          "sense": 0,
+          "strength": 0,
+          "fertility": 0,
+          "immunity": 0
+        },
+        "binaryTraits": {
+          "cannibalism": false,
+          "robber": false,
+          "timid": false,
+          "poisonous": false,
+          "venomous": false,
+          "nomadic": false,
+          "territorial": false,
+          "parasitic": false,
+          "scavenger": false,
+          "friendly": false,
+          "homeBound": false,
+          "smart": false,
+          "thickSkin": false,
+          "mutable": false,
+          "immutable": false,
+          "unstable": false,
+          "carnivorous": false,
+          "judo": false,
+          "antiVirus": false
+        }
+      },
+      {
+        "id": "m1",
+        "x": 7,
+        "y": 0,
+        "homeX": 7,
+        "homeY": 0,
+        "traits": {
+          "diet": -1,
+          "speed": 0,
+          "greed": 0,
+          "sense": 0,
+          "strength": 0,
+          "fertility": 0,
+          "immunity": 0
+        },
+        "binaryTraits": {
+          "cannibalism": false,
+          "robber": false,
+          "timid": false,
+          "poisonous": false,
+          "venomous": false,
+          "nomadic": false,
+          "territorial": false,
+          "parasitic": false,
+          "scavenger": false,
+          "friendly": false,
+          "homeBound": false,
+          "smart": false,
+          "thickSkin": false,
+          "mutable": false,
+          "immutable": false,
+          "unstable": false,
+          "carnivorous": false,
+          "judo": false,
+          "antiVirus": false
+        }
+      }
+    ],
+    "food": [
+      {
+        "x": 7,
+        "y": 11
+      },
+      {
+        "x": 8,
+        "y": 12
+      },
+      {
+        "x": 7,
+        "y": 4
+      },
+      {
+        "x": 8,
+        "y": 3
+      }
+    ],
+    "meat": []
+  },
+  "steps": [
+    {
+      "cycle": 1,
+      "turn": 1,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 7,
+          "y": 15,
+          "food": 0,
+          "isHome": true,
+          "isDead": false
+        },
+        {
+          "id": "m1",
+          "x": 7,
+          "y": 0,
+          "food": 0,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 7,
+          "y": 11
+        },
+        {
+          "x": 8,
+          "y": 12
+        },
+        {
+          "x": 7,
+          "y": 4
+        },
+        {
+          "x": 8,
+          "y": 3
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 1,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 7,
+          "y": 13,
+          "food": 0,
+          "isHome": false,
+          "isDead": false
+        },
+        {
+          "id": "m1",
+          "x": 7,
+          "y": 2,
+          "food": 0,
+          "isHome": false,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 7,
+          "y": 11
+        },
+        {
+          "x": 8,
+          "y": 12
+        },
+        {
+          "x": 7,
+          "y": 4
+        },
+        {
+          "x": 8,
+          "y": 3
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 2,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 7,
+          "y": 11,
+          "food": 1,
+          "isHome": false,
+          "isDead": false
+        },
+        {
+          "id": "m1",
+          "x": 7,
+          "y": 4,
+          "food": 1,
+          "isHome": false,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 8,
+          "y": 12
+        },
+        {
+          "x": 8,
+          "y": 3
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 3,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 12,
+          "food": 2,
+          "isHome": false,
+          "isDead": false
+        },
+        {
+          "id": "m1",
+          "x": 7,
+          "y": 2,
+          "food": 1,
+          "isHome": false,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 8,
+          "y": 3
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 4,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 14,
+          "food": 2,
+          "isHome": false,
+          "isDead": false
+        },
+        {
+          "id": "m1",
+          "x": 7,
+          "y": 0,
+          "food": 1,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 8,
+          "y": 3
+        }
+      ],
+      "meat": [],
+      "events": []
+    },
+    {
+      "cycle": 1,
+      "turn": 5,
+      "meemops": [
+        {
+          "id": "m0",
+          "x": 8,
+          "y": 15,
+          "food": 2,
+          "isHome": true,
+          "isDead": false
+        },
+        {
+          "id": "m1",
+          "x": 7,
+          "y": 0,
+          "food": 1,
+          "isHome": true,
+          "isDead": false
+        }
+      ],
+      "food": [
+        {
+          "x": 8,
+          "y": 3
+        }
+      ],
+      "meat": [],
+      "events": []
+    }
+  ],
+  "cycleSummaries": [
+    {
+      "afterCycle": 1,
+      "totalAlive": 3,
+      "totalDead": 0,
+      "reproductions": 1
+    }
+  ]
+}

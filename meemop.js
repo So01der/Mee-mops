@@ -114,8 +114,19 @@ class Meemop {
         // New format: speed: 0 (normal), greed: 0 (normal), diet: +1 if carnivore
         // Note: Old speed trait wasn't actually used, so we keep it as 0 (normal)
         
+        // Detect if we're using NEW format by checking for:
+        // - diet trait (only exists in new format)
+        // - any trait value being -1 (old format didn't have negative values)
+        // - binaryTrait keys (cannibalism, robber, etc. - only in new format)
+        let isNewFormat = traits.diet !== undefined || 
+                          Object.values(traits).some(v => v === -1) ||
+                          traits.cannibalism !== undefined ||
+                          traits.robber !== undefined ||
+                          traits.timid !== undefined;
+        
         // Map old greed format: greed=1 (1x multiplier) → greed=0 (normal), greed>1 → greed=1 (greedy)
-        if (traits.greed !== undefined) {
+        // ONLY apply this mapping if we're in OLD format
+        if (!isNewFormat && traits.greed !== undefined) {
             if (traits.greed === 1) {
                 // Old default (1x multiplier) maps to normal (0)
                 this.traits.greed = 0;
@@ -126,8 +137,8 @@ class Meemop {
             // If traits.greed < 1, keep as-is (might be -1 for kind, or 0 for normal)
         }
         
-        // Map old carnivore boolean to diet trait
-        if (traits.carnivore === true) {
+        // Map old carnivore boolean to diet trait (only in old format)
+        if (!isNewFormat && traits.carnivore === true) {
             // Old carnivore: true → diet: +1 (carnivore)
             this.traits.diet = 1;
         }
