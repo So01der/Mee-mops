@@ -498,6 +498,110 @@ footer {
     color: var(--accent-tertiary);
 }
 
+/* State Priorities Dropdown */
+.debug-priorities-section {
+    margin: 8px 0;
+    border: 1px solid rgba(0, 217, 255, 0.3);
+    border-radius: 6px;
+    background: rgba(0, 217, 255, 0.05);
+}
+
+.debug-priorities-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+}
+
+.debug-priorities-header:hover {
+    background: rgba(0, 217, 255, 0.1);
+}
+
+.debug-priorities-title {
+    color: var(--accent-tertiary);
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.debug-priorities-toggle {
+    color: var(--accent-tertiary);
+    font-size: 0.75rem;
+    transition: transform 0.2s;
+}
+
+.debug-priorities-content {
+    padding: 8px 12px;
+    border-top: 1px solid rgba(0, 217, 255, 0.2);
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.debug-priority-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    margin: 4px 0;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    transition: background 0.2s;
+}
+
+.debug-priority-item:hover {
+    background: rgba(0, 217, 255, 0.1);
+}
+
+.debug-priority-active {
+    background: rgba(233, 69, 96, 0.2);
+    border-left: 3px solid var(--accent-primary);
+}
+
+.debug-priority-disabled {
+    opacity: 0.5;
+    color: var(--text-muted);
+}
+
+.debug-priority-normal {
+    background: rgba(0, 217, 255, 0.05);
+}
+
+.debug-priority-state {
+    color: var(--text-light);
+    font-weight: 500;
+    flex: 1;
+}
+
+.debug-priority-active .debug-priority-state {
+    color: var(--accent-primary);
+    font-weight: 600;
+}
+
+.debug-priority-value {
+    color: var(--accent-tertiary);
+    font-weight: 600;
+    font-family: 'Space Mono', monospace;
+    min-width: 50px;
+    text-align: right;
+    margin-right: 8px;
+}
+
+.debug-priority-active .debug-priority-value {
+    color: var(--accent-primary);
+}
+
+.debug-priority-badge {
+    background: var(--accent-primary);
+    color: var(--bg-dark);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
 #btn-debug {
     background: rgba(0, 217, 255, 0.15);
     color: var(--accent-tertiary);

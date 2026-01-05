@@ -42,8 +42,9 @@ class Meemop {
         this.state = STATE_ASLEEP;  // Current behavior state
         
         // Phase 6: Combat system - HP
-        this.hp = traits.hp !== undefined ? traits.hp : 2;  // Base HP is 2, max 2
-        this.maxHp = 2;
+        // Phase 7a: Cannibals get +1 max HP
+        this.maxHp = (traits.cannibalism || false) ? 3 : 2;
+        this.hp = traits.hp !== undefined ? traits.hp : this.maxHp;  // Start with full HP
         this.hasCombatThisTurn = false;  // Track if this meemop has already fought this turn
         
         // Animation state
@@ -99,7 +100,6 @@ class Meemop {
             mutable: traits.mutable || false,
             immutable: traits.immutable || false,
             unstable: traits.unstable || false,
-            carnivorous: traits.carnivorous || false,
             judo: traits.judo || false,
             antiVirus: traits.antiVirus || false
         };
@@ -281,6 +281,39 @@ class Meemop {
     }
     
     /**
+     * Check if a state is allowed based on trait requirements
+     * Returns false if the state should be permanently disabled
+     * 
+     * State restrictions:
+     * - HUNT: Only allowed if cannibalistic
+     * - STOCKPILE: Disabled if infertile (fertility === -1)
+     * 
+     * Add more restrictions here as needed for future traits
+     */
+    isStateAllowed(state) {
+        switch (state) {
+            case STATE_HUNT:
+                // HUNT state only allowed for cannibals
+                return this.binaryTraits.cannibalism === true;
+                
+            case STATE_STOCKPILE:
+                // STOCKPILE state disabled for infertile mee-mops
+                return this.traits.fertility !== -1;
+                
+            // Add more state restrictions here as needed:
+            // case STATE_FLEE:
+            //     return !this.binaryTraits.someTrait; // Example
+            
+            // case STATE_FORAGE:
+            //     return this.traits.someTrait !== -1; // Example
+            
+            default:
+                // All other states are allowed by default
+                return true;
+        }
+    }
+    
+    /**
      * Calculate priority for ASLEEP state
      * Base P = 0. Gains 10 priority if in a burrow with at least enough food to survive.
      */
@@ -303,6 +336,9 @@ class Meemop {
      * Base P = 1. If Food >= Required Food add 7 P
      */
     calculateStockpilePriority(currentTurn, turnsPerCycle = 5) {
+        // Check if state is allowed based on traits
+        if (!this.isStateAllowed(STATE_STOCKPILE)) return -100;
+        
         let priority = 1;  // Base priority
         
         // Can't stockpile if at home (should be ASLEEP)
@@ -346,6 +382,7 @@ class Meemop {
     /**
      * Calculate priority for WANDER state
      * Base P = 1. If there is no food in sensory range and Food < Required Food gain +8 P
+     * Phase 7a: For cannibals, also check for mee-mops - Wander gets +8 when no mee-mops AND no food
      */
     calculateWanderPriority(currentTurn, turnsPerCycle = 5) {
         let priority = 1;  // Base priority
@@ -356,9 +393,21 @@ class Meemop {
         // Check if food is in sensory range
         let nearestFood = this.findNearestFood();
         
-        // If no food in sensory range and Food < Required Food, gain +8 P
-        if (!nearestFood && this.food < FOOD_NEEDED) {
-            priority += 8;
+        // Phase 7a: For cannibals, check for mee-mops in detection range
+        if (this.binaryTraits.cannibalism) {
+            let nearbyMeemops = this.findNearbyMeemops();
+            
+            // If no mee-mops AND no food in detection range, gain +8 P
+            if (nearbyMeemops.length === 0 && !nearestFood) {
+                priority += 8;
+            }
+            // If there are mee-mops or food, use normal priority (no bonus)
+            // This ensures Hunt state (which has higher priority when mee-mops are present) is preferred
+        } else {
+            // Non-cannibals: If no food in sensory range and Food < Required Food, gain +8 P
+            if (!nearestFood && this.food < FOOD_NEEDED) {
+                priority += 8;
+            }
         }
         
         return priority;
@@ -367,12 +416,18 @@ class Meemop {
     /**
      * Calculate priority for RETURN_HOME state
      * Base P = 0. Gain 1 P every turn. If Food >= Required Food +5 P
+     * If no food, -5 P penalty (no point returning home without food)
      */
     calculateReturnHomePriority(currentTurn, turnsPerCycle = 5) {
         let priority = 0;  // Base priority
         
         // Can't return home if already home (should be ASLEEP)
         if (this.isHome) return -100;
+        
+        // Penalty if no food (no point returning home without food)
+        if (this.food === 0) {
+            priority -= 5;
+        }
         
         // Gain 1 P every turn (turn 1 +1, turn 2 +2, turn 3 +3, etc.)
         priority += currentTurn;
@@ -446,13 +501,32 @@ class Meemop {
     
     /**
      * Calculate priority for HUNT state
-     * Phase 6: Detect weaker prey nearby (carnivores and cannibals)
+     * Phase 7a: Cannibals use Forage Priority (equal, not +1) when mee-mops are in detection range
      */
-    calculateHuntPriority() {
+    calculateHuntPriority(currentTurn, turnsPerCycle = 5) {
+        // Check if state is allowed based on traits
+        if (!this.isStateAllowed(STATE_HUNT)) return -100;
+        
+        // Phase 7a: Cannibalism trait - Hunt priority = Forage Priority when mee-mops in range
+        if (this.binaryTraits.cannibalism) {
+            let nearbyMeemops = this.findNearbyMeemops();
+            
+            // If no mee-mops in detection range, Hunt priority is 0
+            if (nearbyMeemops.length === 0) {
+                return 0;
+            }
+            
+            // Hunt priority = Forage Priority (equal, not +1)
+            // Tie-breaking will ensure Hunt wins ties
+            let foragePriority = this.calculateForagePriority(currentTurn, turnsPerCycle);
+            return foragePriority;
+        }
+        
+        // Phase 6: Original behavior for carnivores (non-cannibals)
         let priority = -100; // Base low priority (disabled by default)
         
-        // Only carnivores and cannibals can hunt
-        if (this.traits.diet !== 1 && !this.binaryTraits.cannibalism) {
+        // Only carnivores can hunt (cannibals handled above)
+        if (this.traits.diet !== 1) {
             return priority;
         }
         
@@ -482,8 +556,9 @@ class Meemop {
     }
     
     /**
-     * Find the nearest weaker prey for hunting
-     * Phase 6: Returns the nearest meemop that is weaker than this one
+     * Find the nearest prey for hunting
+     * Phase 7a: Cannibals hunt ANY mee-mop in detection range (except those in burrows)
+     * Phase 6: Non-cannibals hunt only weaker mee-mops
      */
     findNearestPrey() {
         let nearest = null;
@@ -493,8 +568,16 @@ class Meemop {
         for (let meemop of meemops) {
             if (meemop === this || meemop.isDead || meemop.isDying) continue;
             
-            // Only hunt if we're stronger
-            if (this.getAttackPower() <= meemop.getAttackPower()) continue;
+            // Phase 7a: Cannibals cannot hunt mee-mops in burrows
+            if (this.binaryTraits.cannibalism) {
+                if (getTile(meemop.x, meemop.y) === TILE_BURROW) continue;
+            }
+            
+            // Phase 7a: Cannibals hunt ANY mee-mop in range (not in burrows)
+            // Phase 6: Non-cannibals only hunt if we're stronger
+            if (!this.binaryTraits.cannibalism) {
+                if (this.getAttackPower() <= meemop.getAttackPower()) continue;
+            }
             
             let dist = this.manhattanDistance(meemop.x, meemop.y, this.x, this.y);
             if (dist <= detectionRange && dist < nearestDist) {
@@ -582,7 +665,9 @@ class Meemop {
     }
     
     /**
-     * Phase 6: Hunt prey - chase and attack weaker meemops
+     * Phase 7a: Hunt prey - chase and attack mee-mops
+     * Cannibals hunt ANY mee-mop in detection range
+     * Non-cannibals hunt only weaker mee-mops
      */
     huntPrey(currentTurn) {
         let target = this.findNearestPrey();
@@ -593,16 +678,42 @@ class Meemop {
             for (let step = 0; step < steps; step++) {
                 // Check if already adjacent (can attack)
                 if (this.isCardinallyAdjacent(target.x, target.y)) {
-                    // Already adjacent, don't move (combat will be handled by collision detection)
-                    break;
+                    // Already adjacent - explicitly try to move INTO the target's space to trigger combat
+                    // Get currentCycle and currentTurn from stored values
+                    let currentCycle = typeof this._currentCycle !== 'undefined' ? this._currentCycle : 1;
+                    let currentTurn = typeof this._currentTurn !== 'undefined' ? this._currentTurn : 1;
+                    
+                    // Try combat move directly
+                    let combatResult = this.attemptCombatMove(target.x, target.y, currentCycle, currentTurn);
+                    if (combatResult) {
+                        // Combat succeeded, target is dead
+                        break;
+                    } else {
+                        // Combat failed or didn't occur, try normal move towards (might get closer)
+                        this.tryMoveTowards(target.x, target.y);
+                        break;
+                    }
                 }
                 
                 // Move towards target
                 this.tryMoveTowards(target.x, target.y);
                 
-                // Re-check if we're now adjacent
-                if (this.isCardinallyAdjacent(target.x, target.y)) {
-                    break;
+                // Re-check if we're now adjacent (or if target moved/died)
+                if (!target.isDead && !target.isDying && this.isCardinallyAdjacent(target.x, target.y)) {
+                    // Try to attack by moving into their space
+                    let currentCycle = typeof this._currentCycle !== 'undefined' ? this._currentCycle : 1;
+                    let currentTurn = typeof this._currentTurn !== 'undefined' ? this._currentTurn : 1;
+                    let combatResult = this.attemptCombatMove(target.x, target.y, currentCycle, currentTurn);
+                    if (combatResult) {
+                        // Combat succeeded
+                        break;
+                    }
+                }
+                
+                // If target died or moved, find new target
+                if (target.isDead || target.isDying) {
+                    target = this.findNearestPrey();
+                    if (!target) break;
                 }
             }
         } else {
@@ -612,90 +723,86 @@ class Meemop {
     }
     
     /**
-     * Phase 6: Check for combat collisions with cardinally adjacent meemops
-     * Combat triggers when:
-     * - Attacker is in HUNT state and adjacent to weaker prey
-     * - Both are carnivores/cannibals and adjacent
-     * - Territorial meemops attack nearby meemops
+     * Phase 6: Attempt to move into an occupied space and resolve combat
+     * Only works when in HUNT state
+     * @param {number} newX - Target X position
+     * @param {number} newY - Target Y position
+     * @param {number} currentCycle - Current cycle number
+     * @param {number} currentTurn - Current turn number
+     * @returns {boolean} - True if combat occurred and attacker won, false otherwise
      */
-    checkCombatCollisions(currentCycle, currentTurn) {
+    attemptCombatMove(newX, newY, currentCycle, currentTurn) {
+        // Only allow combat moves when in HUNT state
+        if (this.state !== STATE_HUNT) return false;
+        
         // Skip if already fought this turn
-        if (this.hasCombatThisTurn) return;
+        if (this.hasCombatThisTurn) return false;
         
-        let adjacentMeemops = this.findCardinallyAdjacentMeemops();
+        // Phase 6: HUNT state cannot move into burrows
+        if (getTile(newX, newY) === TILE_BURROW) return false;
         
-        for (let other of adjacentMeemops) {
-            // Skip if either is dead or dying
-            if (other.isDead || other.isDying || this.isDead || this.isDying) continue;
-            
-            // Skip if other has already fought this turn (prevents double combat)
-            if (other.hasCombatThisTurn) continue;
-            
-            // Determine if combat should occur
-            let shouldFight = false;
-            let attacker = this;
-            let defender = other;
-            
-            // Case 1: This meemop is hunting and other is weaker
-            if (this.state === STATE_HUNT && this.getAttackPower() > other.getAttackPower()) {
-                shouldFight = true;
-                attacker = this;
-                defender = other;
-            }
-            // Case 2: Other meemop is hunting and this one is weaker
-            else if (other.state === STATE_HUNT && other.getAttackPower() > this.getAttackPower()) {
-                shouldFight = true;
-                attacker = other;
-                defender = this;
-            }
-            // Case 3: Both are carnivores/cannibals - stronger one attacks
-            else if ((this.traits.diet === 1 || this.binaryTraits.cannibalism) &&
-                     (other.traits.diet === 1 || other.binaryTraits.cannibalism)) {
-                if (this.getAttackPower() > other.getAttackPower()) {
-                    shouldFight = true;
-                    attacker = this;
-                    defender = other;
-                } else if (other.getAttackPower() > this.getAttackPower()) {
-                    shouldFight = true;
-                    attacker = other;
-                    defender = this;
-                }
-            }
-            // Case 4: Territorial trait - attack nearby meemops
-            else if (this.binaryTraits.territorial && this.getAttackPower() > other.getAttackPower()) {
-                shouldFight = true;
-                attacker = this;
-                defender = other;
-            }
-            else if (other.binaryTraits.territorial && other.getAttackPower() > this.getAttackPower()) {
-                shouldFight = true;
-                attacker = other;
-                defender = this;
-            }
-            
-            if (shouldFight) {
-                // Mark both as having fought this turn
-                this.hasCombatThisTurn = true;
-                other.hasCombatThisTurn = true;
-                
-                // Resolve combat
-                let winner = Meemop.resolveCombat(attacker, defender, currentCycle, currentTurn);
-                
-                // Ensure HP doesn't go below 0
-                attacker.hp = max(0, attacker.hp);
-                defender.hp = max(0, defender.hp);
-                
-                // If defender died, attacker may gain food (if carnivore/cannibal)
-                if (defender.isDead || defender.isDying) {
-                    if (attacker.traits.diet === 1 || attacker.binaryTraits.cannibalism) {
-                        // Carnivores/cannibals gain food from kills
-                        attacker.food += 1;
-                    }
-                }
-                
-                // Only process one combat per turn
+        // Check if target position is occupied
+        if (!isOccupied(newX, newY)) return false;
+        
+        // Find the meemop at that position
+        let defender = null;
+        for (let meemop of meemops) {
+            if (meemop.x === newX && meemop.y === newY && meemop !== this) {
+                defender = meemop;
                 break;
             }
+        }
+        
+        if (!defender) return false;
+        
+        // Skip if defender is dead or dying
+        if (defender.isDead || defender.isDying) return false;
+        
+        // Skip if defender has already fought this turn
+        if (defender.hasCombatThisTurn) return false;
+        
+        // Mark both as having fought this turn
+        this.hasCombatThisTurn = true;
+        defender.hasCombatThisTurn = true;
+        
+        // Resolve combat
+        let winner = Meemop.resolveCombat(this, defender, currentCycle, currentTurn);
+        
+        // Ensure HP doesn't go below 0
+        this.hp = max(0, this.hp);
+        defender.hp = max(0, defender.hp);
+        
+        // If attacker (this) won, move into the space
+        if (winner === this) {
+            // Clear old position
+            clearOccupied(this.x, this.y);
+            
+            // Move to new position
+            this.x = constrain(newX, 0, GRID_SIZE - 1);
+            this.y = constrain(newY, 0, GRID_SIZE - 1);
+            
+            // Set new position (defender is dead, so space is now free)
+            setOccupied(this.x, this.y, this);
+            
+            // Record or animate movement
+            if (this._recordOnly) {
+                this.pendingAnimation = { toX: this.x, toY: this.y };
+            } else {
+                this.startAnimation(this.x, this.y);
+            }
+            
+            // If defender died, attacker may gain food (if carnivore/cannibal)
+            if (defender.isDead || defender.isDying) {
+                if (this.traits.diet === 1 || this.binaryTraits.cannibalism) {
+                    // Carnivores/cannibals gain food from kills
+                    this.food += 1;
+                }
+            }
+            
+            return true;
+        } else {
+            // Attacker lost, don't move
+            return false;
         }
     }
     
@@ -712,8 +819,12 @@ class Meemop {
             [STATE_WANDER]: this.calculateWanderPriority(currentTurn, turnsPerCycle),
             [STATE_RETURN_HOME]: this.calculateReturnHomePriority(currentTurn, turnsPerCycle),
             [STATE_FLEE]: this.calculateFleePriority(),
-            [STATE_HUNT]: this.calculateHuntPriority()
+            [STATE_HUNT]: this.calculateHuntPriority(currentTurn, turnsPerCycle)
         };
+        
+        // Store priorities for debug display
+        this.lastCalculatedPriorities = priorities;
+        this.lastTurnCalculated = currentTurn;
         
         // Find highest priority state
         let maxPriority = -Infinity;
@@ -727,12 +838,17 @@ class Meemop {
             }
         }
         
-        // Handle tie-breaking: If there is a tie, Forage takes priority and Return_home after that
-        // Check if Forage has the max priority (it wins all ties)
-        if (priorities[STATE_FORAGE] === maxPriority) {
+        // Handle tie-breaking: 
+        // Phase 7a: For cannibals, HUNT wins all ties
+        // Then Forage takes priority, then Return_home
+        if (this.binaryTraits.cannibalism && priorities[STATE_HUNT] === maxPriority) {
+            chosenState = STATE_HUNT;
+        }
+        // Check if Forage has the max priority (it wins all ties, except HUNT for cannibals)
+        else if (priorities[STATE_FORAGE] === maxPriority) {
             chosenState = STATE_FORAGE;
         }
-        // Otherwise, check if Return_home has the max priority (it wins ties except with Forage)
+        // Otherwise, check if Return_home has the max priority (it wins ties except with Forage/HUNT)
         else if (priorities[STATE_RETURN_HOME] === maxPriority) {
             chosenState = STATE_RETURN_HOME;
         }
@@ -766,6 +882,10 @@ class Meemop {
         // Store recordOnly flag for this turn (used by movement functions)
         this._recordOnly = recordOnly;
         this.pendingAnimation = null;
+        
+        // Phase 6: Store cycle/turn for combat moves
+        this._currentCycle = currentCycle;
+        this._currentTurn = currentTurn;
         
         // Phase 6: Reset combat flag for new turn
         this.hasCombatThisTurn = false;
@@ -844,9 +964,6 @@ class Meemop {
         
         // Check for food at current position ONLY
         this.checkForFood();
-        
-        // Phase 6: Check for combat collisions (cardinally adjacent meemops)
-        this.checkCombatCollisions(currentCycle, currentTurn);
         
         // Check if arrived at a burrow (update isHome status)
         if (getTile(this.x, this.y) === TILE_BURROW) {
@@ -1079,30 +1196,47 @@ class Meemop {
             let newX = this.x + dir.dx;
             let newY = this.y + dir.dy;
             
-            // Check if walkable (not blocked by rock or blocked burrow) and not occupied
-            if (isWalkable(newX, newY) && !isOccupied(newX, newY)) {
-                // Check if trying to move into a burrow (and if this state allows it)
-                if (getTile(newX, newY) === TILE_BURROW && !this.canMoveIntoBurrow()) {
-                    continue; // Skip this direction - cannot move into burrow in this state
+            // Check if walkable
+            if (isWalkable(newX, newY)) {
+                // Phase 6: If occupied and in HUNT state, attempt combat move
+                if (isOccupied(newX, newY) && this.state === STATE_HUNT) {
+                    let combatResult = this.attemptCombatMove(newX, newY, 
+                        typeof this._currentCycle !== 'undefined' ? this._currentCycle : 1,
+                        typeof this._currentTurn !== 'undefined' ? this._currentTurn : 1);
+                    if (combatResult) {
+                        // Combat succeeded, already moved
+                        return;
+                    } else {
+                        // Combat failed or didn't occur, try next direction
+                        continue;
+                    }
                 }
                 
-                // Phase 5: Timid trait - don't move next to another meemop
-                if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(newX, newY)) {
-                    continue; // Skip this direction
+                // Normal movement - check if not occupied
+                if (!isOccupied(newX, newY)) {
+                    // Check if trying to move into a burrow (and if this state allows it)
+                    if (getTile(newX, newY) === TILE_BURROW && !this.canMoveIntoBurrow()) {
+                        continue; // Skip this direction - cannot move into burrow in this state
+                    }
+                    
+                    // Phase 5: Timid trait - don't move next to another meemop
+                    if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(newX, newY)) {
+                        continue; // Skip this direction
+                    }
+                    
+                    clearOccupied(this.x, this.y);
+                    this.x = newX;
+                    this.y = newY;
+                    setOccupied(this.x, this.y, this);
+                    
+                    // Record or animate movement
+                    if (this._recordOnly) {
+                        this.pendingAnimation = { toX: this.x, toY: this.y };
+                    } else {
+                        this.startAnimation(this.x, this.y);
+                    }
+                    return;
                 }
-                
-                clearOccupied(this.x, this.y);
-                this.x = newX;
-                this.y = newY;
-                setOccupied(this.x, this.y, this);
-                
-                // Record or animate movement
-                if (this._recordOnly) {
-                    this.pendingAnimation = { toX: this.x, toY: this.y };
-                } else {
-                    this.startAnimation(this.x, this.y);
-                }
-                return;
             }
         }
         // If all directions blocked, stay in place
@@ -1331,10 +1465,27 @@ class Meemop {
         
         if (abs(dx) > abs(dy)) {
             // Prefer horizontal movement
-            if (isWalkable(preferredX, this.y) && !isOccupied(preferredX, this.y) && 
-                (getTile(preferredX, this.y) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
-                (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
-                newX = preferredX;
+            if (isWalkable(preferredX, this.y)) {
+                // Phase 6: If occupied and in HUNT state, attempt combat move
+                if (isOccupied(preferredX, this.y) && this.state === STATE_HUNT) {
+                    let combatResult = this.attemptCombatMove(preferredX, this.y, 
+                        typeof this._currentCycle !== 'undefined' ? this._currentCycle : 1,
+                        typeof this._currentTurn !== 'undefined' ? this._currentTurn : 1);
+                    if (combatResult) {
+                        // Combat succeeded, already moved
+                        return;
+                    }
+                    // Combat failed, try alternatives
+                } else if (!isOccupied(preferredX, this.y) && 
+                    (getTile(preferredX, this.y) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
+                    (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
+                    newX = preferredX;
+                } else {
+                    // Try alternatives: prioritize left, then up
+                    let moved = this.tryAlternativeMove(preferredX, this.y);
+                    if (!moved) return; // Stay in place if all blocked
+                    return;
+                }
             } else {
                 // Try alternatives: prioritize left, then up
                 let moved = this.tryAlternativeMove(preferredX, this.y);
@@ -1343,10 +1494,27 @@ class Meemop {
             }
         } else if (dy !== 0) {
             // Prefer vertical movement
-            if (isWalkable(this.x, preferredY) && !isOccupied(this.x, preferredY) && 
-                (getTile(this.x, preferredY) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
-                (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(this.x, preferredY))) {
-                newY = preferredY;
+            if (isWalkable(this.x, preferredY)) {
+                // Phase 6: If occupied and in HUNT state, attempt combat move
+                if (isOccupied(this.x, preferredY) && this.state === STATE_HUNT) {
+                    let combatResult = this.attemptCombatMove(this.x, preferredY, 
+                        typeof this._currentCycle !== 'undefined' ? this._currentCycle : 1,
+                        typeof this._currentTurn !== 'undefined' ? this._currentTurn : 1);
+                    if (combatResult) {
+                        // Combat succeeded, already moved
+                        return;
+                    }
+                    // Combat failed, try alternatives
+                } else if (!isOccupied(this.x, preferredY) && 
+                    (getTile(this.x, preferredY) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
+                    (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(this.x, preferredY))) {
+                    newY = preferredY;
+                } else {
+                    // Try alternatives: prioritize left, then up
+                    let moved = this.tryAlternativeMove(this.x, preferredY);
+                    if (!moved) return; // Stay in place if all blocked
+                    return;
+                }
             } else {
                 // Try alternatives: prioritize left, then up
                 let moved = this.tryAlternativeMove(this.x, preferredY);
@@ -1355,10 +1523,27 @@ class Meemop {
             }
         } else if (dx !== 0) {
             // Only horizontal option
-            if (isWalkable(preferredX, this.y) && !isOccupied(preferredX, this.y) && 
-                (getTile(preferredX, this.y) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
-                (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
-                newX = preferredX;
+            if (isWalkable(preferredX, this.y)) {
+                // Phase 6: If occupied and in HUNT state, attempt combat move
+                if (isOccupied(preferredX, this.y) && this.state === STATE_HUNT) {
+                    let combatResult = this.attemptCombatMove(preferredX, this.y, 
+                        typeof this._currentCycle !== 'undefined' ? this._currentCycle : 1,
+                        typeof this._currentTurn !== 'undefined' ? this._currentTurn : 1);
+                    if (combatResult) {
+                        // Combat succeeded, already moved
+                        return;
+                    }
+                    // Combat failed, try alternatives
+                } else if (!isOccupied(preferredX, this.y) && 
+                    (getTile(preferredX, this.y) !== TILE_BURROW || this.canMoveIntoBurrow()) &&
+                    (!this.binaryTraits.timid || !this.wouldBeAdjacentToMeemop(preferredX, this.y))) {
+                    newX = preferredX;
+                } else {
+                    // Try alternatives
+                    let moved = this.tryAlternativeMove(preferredX, this.y);
+                    if (!moved) return;
+                    return;
+                }
             } else {
                 // Try alternatives
                 let moved = this.tryAlternativeMove(preferredX, this.y);
@@ -1370,8 +1555,8 @@ class Meemop {
             return;
         }
         
-        // Update position if valid
-        if (newX !== this.x || newY !== this.y) {
+        // Update position if valid (space should not be occupied at this point, combat was handled above)
+        if ((newX !== this.x || newY !== this.y) && !isOccupied(newX, newY)) {
             clearOccupied(this.x, this.y);
             this.x = constrain(newX, 0, GRID_SIZE - 1);
             this.y = constrain(newY, 0, GRID_SIZE - 1);
@@ -1402,29 +1587,46 @@ class Meemop {
         
         // Try each alternative
         for (let alt of alternatives) {
-            if (isWalkable(alt.x, alt.y) && !isOccupied(alt.x, alt.y)) {
-                // Check if trying to move into a burrow (and if this state allows it)
-                if (getTile(alt.x, alt.y) === TILE_BURROW && !this.canMoveIntoBurrow()) {
-                    continue; // Skip this direction - cannot move into burrow in this state
+            if (isWalkable(alt.x, alt.y)) {
+                // Phase 6: If occupied and in HUNT state, attempt combat move
+                if (isOccupied(alt.x, alt.y) && this.state === STATE_HUNT) {
+                    let combatResult = this.attemptCombatMove(alt.x, alt.y, 
+                        typeof this._currentCycle !== 'undefined' ? this._currentCycle : 1,
+                        typeof this._currentTurn !== 'undefined' ? this._currentTurn : 1);
+                    if (combatResult) {
+                        // Combat succeeded, already moved
+                        return true;
+                    } else {
+                        // Combat failed or didn't occur, try next direction
+                        continue;
+                    }
                 }
                 
-                // Phase 5: Timid trait - don't move next to another meemop
-                if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(alt.x, alt.y)) {
-                    continue; // Skip this direction
+                // Normal movement - check if not occupied
+                if (!isOccupied(alt.x, alt.y)) {
+                    // Check if trying to move into a burrow (and if this state allows it)
+                    if (getTile(alt.x, alt.y) === TILE_BURROW && !this.canMoveIntoBurrow()) {
+                        continue; // Skip this direction - cannot move into burrow in this state
+                    }
+                    
+                    // Phase 5: Timid trait - don't move next to another meemop
+                    if (this.binaryTraits.timid && this.wouldBeAdjacentToMeemop(alt.x, alt.y)) {
+                        continue; // Skip this direction
+                    }
+                    
+                    clearOccupied(this.x, this.y);
+                    this.x = constrain(alt.x, 0, GRID_SIZE - 1);
+                    this.y = constrain(alt.y, 0, GRID_SIZE - 1);
+                    setOccupied(this.x, this.y, this);
+                    
+                    // Record or animate movement
+                    if (this._recordOnly) {
+                        this.pendingAnimation = { toX: this.x, toY: this.y };
+                    } else {
+                        this.startAnimation(this.x, this.y);
+                    }
+                    return true;
                 }
-                
-                clearOccupied(this.x, this.y);
-                this.x = constrain(alt.x, 0, GRID_SIZE - 1);
-                this.y = constrain(alt.y, 0, GRID_SIZE - 1);
-                setOccupied(this.x, this.y, this);
-                
-                // Record or animate movement
-                if (this._recordOnly) {
-                    this.pendingAnimation = { toX: this.x, toY: this.y };
-                } else {
-                    this.startAnimation(this.x, this.y);
-                }
-                return true;
             }
         }
         return false; // All directions blocked
@@ -1550,8 +1752,8 @@ class Meemop {
                         visitedBurrows: [],    // Reset visited burrows for Nomadic
                         originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
                         originalHomeY: spawnBurrow.y,
-                        hasEatenMeat: false,   // Reset meat eating status
-                        hp: 2                  // New mee-mops start with full HP
+                        hasEatenMeat: false    // Reset meat eating status
+                        // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
                     };
                     let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                     offspring.push(child);
@@ -1582,8 +1784,8 @@ class Meemop {
                             visitedBurrows: [],    // Reset visited burrows for Nomadic
                             originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
                             originalHomeY: spawnBurrow.y,
-                            hasEatenMeat: false,    // Reset meat eating status
-                            hp: 2                   // New mee-mops start with full HP
+                            hasEatenMeat: false    // Reset meat eating status
+                            // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
                         };
                         let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                         offspring.push(child);
@@ -1802,8 +2004,8 @@ class Meemop {
      */
     getBehaviorColor() {
         let baseColor;
-        // Check for aggressive traits
-        if (this.binaryTraits.cannibalism || this.binaryTraits.territorial) {
+        // Check for aggressive traits (but cannibalism gets special treatment below)
+        if (this.binaryTraits.territorial) {
             baseColor = color(200, 100, 100); // Reddish (aggressive)
         }
         // Check for Smart trait
@@ -1815,9 +2017,19 @@ class Meemop {
             baseColor = color(150, 100, 50); // Brown (neutral)
         }
         
-        // Apply greed-based tints to the bottom circle
+        // Phase 7a: Cannibalism - pronounced dark red tint
         let finalColor = baseColor;
-        if (this.traits.greed === 1) {
+        if (this.binaryTraits.cannibalism) {
+            // Cannibalism: Add pronounced dark red tint
+            let r = red(baseColor);
+            let g = green(baseColor);
+            let b = blue(baseColor);
+            // Blend with dark red (139, 0, 0) - 70% dark red, 30% base for pronounced effect
+            r = Math.round(r * 0.3 + 139 * 0.7);
+            g = Math.round(g * 0.3 + 0 * 0.7);
+            b = Math.round(b * 0.3 + 0 * 0.7);
+            finalColor = color(r, g, b);
+        } else if (this.traits.greed === 1) {
             // Greedy: Add pronounced yellow tint
             let r = red(baseColor);
             let g = green(baseColor);

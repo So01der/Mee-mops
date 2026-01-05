@@ -768,6 +768,56 @@ function updateDebugPanel(meemop) {
     html += '<div class="debug-section">';
     html += '<div class="debug-section-title">Basic Info</div>';
     html += `<div class="debug-item"><span class="debug-label">State:</span><span class="debug-value">${meemop.state || 'N/A'}</span></div>`;
+    
+    // State Priorities (Collapsible)
+    if (meemop.lastCalculatedPriorities) {
+        const priorities = meemop.lastCalculatedPriorities;
+        const currentState = meemop.state;
+        const turn = meemop.lastTurnCalculated || '?';
+        
+        html += '<div class="debug-priorities-section">';
+        html += '<div class="debug-priorities-header" onclick="togglePriorities()">';
+        html += '<span class="debug-priorities-title">State Priorities (Turn ' + turn + ')</span>';
+        html += '<span class="debug-priorities-toggle">▼</span>';
+        html += '</div>';
+        html += '<div class="debug-priorities-content" id="debug-priorities-content" style="display: none;">';
+        
+        // Sort states by priority (highest first)
+        // State constants are strings, so we can use them directly as keys
+        const stateOrder = [
+            'ASLEEP',
+            'STOCKPILE',
+            'FORAGE',
+            'WANDER',
+            'RETURN_HOME',
+            'FLEE',
+            'HUNT'
+        ];
+        
+        // Map state names to their priorities
+        const sortedStates = stateOrder.map(stateName => ({
+            state: stateName,
+            priority: priorities[stateName] !== undefined ? priorities[stateName] : -100
+        })).sort((a, b) => b.priority - a.priority);
+        
+        for (let item of sortedStates) {
+            const isActive = item.state === currentState;
+            const isDisabled = item.priority === -100;
+            const priorityClass = isActive ? 'debug-priority-active' : (isDisabled ? 'debug-priority-disabled' : 'debug-priority-normal');
+            
+            html += `<div class="debug-priority-item ${priorityClass}">`;
+            html += `<span class="debug-priority-state">${item.state}</span>`;
+            html += `<span class="debug-priority-value">${item.priority}</span>`;
+            if (isActive) {
+                html += '<span class="debug-priority-badge">SELECTED</span>';
+            }
+            html += '</div>';
+        }
+        
+        html += '</div>';
+        html += '</div>';
+    }
+    
     html += `<div class="debug-item"><span class="debug-label">Position:</span><span class="debug-value">(${meemop.x}, ${meemop.y})</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Home:</span><span class="debug-value">(${meemop.homeX}, ${meemop.homeY})</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Food:</span><span class="debug-value">${meemop.food}</span></div>`;
@@ -812,11 +862,29 @@ function updateDebugPanel(meemop) {
     html += `<div class="debug-item"><span class="debug-label">Detection Range:</span><span class="debug-value">${meemop.getDetectionRange()}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Steps Per Turn:</span><span class="debug-value">${meemop.getStepsPerTurn()}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Attack Power:</span><span class="debug-value">${meemop.getAttackPower().toFixed(0)}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">HP:</span><span class="debug-value">${meemop.hp}/${meemop.maxHp}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Staying Home:</span><span class="debug-value">${meemop.stayingHomeThisCycle ? 'Yes' : 'No'}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Animating:</span><span class="debug-value">${meemop.animating ? 'Yes' : 'No'}</span></div>`;
     html += '</div>';
     
     debugContent.innerHTML = html;
+}
+
+/**
+ * Toggle the priorities dropdown visibility
+ */
+function togglePriorities() {
+    let content = document.getElementById('debug-priorities-content');
+    let toggle = document.querySelector('.debug-priorities-toggle');
+    if (content && toggle) {
+        if (content.style.display === 'none') {
+            content.style.display = 'block';
+            toggle.textContent = '▲';
+        } else {
+            content.style.display = 'none';
+            toggle.textContent = '▼';
+        }
+    }
 }
 
 /**
