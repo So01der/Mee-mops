@@ -55,13 +55,62 @@ class Meemop {
         this.birthAnimProgress = 0;
         this.birthAnimDuration = 15; // Frames for birth animation
         
-        // Traits (for future expansion)
+        // Spectrum traits (-1, 0, or +1)
         this.traits = {
-            speed: traits.speed || 1,           // How many tiles per turn
-            greed: traits.greed || 1,           // Multiplier for food needed
-            carnivore: traits.carnivore || false,
-            // More traits can be added later!
+            diet: traits.diet !== undefined ? traits.diet : 0,           // -1=herbivore, 0=omnivore, +1=carnivore
+            speed: traits.speed !== undefined ? traits.speed : 0,       // -1=slow, 0=normal, +1=fast
+            greed: traits.greed !== undefined ? traits.greed : 0,       // -1=kind, 0=normal, +1=greedy
+            sense: traits.sense !== undefined ? traits.sense : 0,        // -1=oblivious, 0=normal, +1=sensible
+            strength: traits.strength !== undefined ? traits.strength : 0, // -1=weak, 0=normal, +1=strong
+            fertility: traits.fertility !== undefined ? traits.fertility : 0, // -1=infertile, 0=normal, +1=fertile
+            immunity: traits.immunity !== undefined ? traits.immunity : 0  // -1=weak immune, 0=normal, +1=immune (future)
         };
+        
+        // Binary traits (true/false) - empty for now, to be populated in later phases
+        this.binaryTraits = {
+            cannibalism: traits.cannibalism || false,
+            robber: traits.robber || false,
+            timid: traits.timid || false,
+            poisonous: traits.poisonous || false,
+            venomous: traits.venomous || false,
+            nomadic: traits.nomadic || false,
+            territorial: traits.territorial || false,
+            parasitic: traits.parasitic || false,
+            scavenger: traits.scavenger || false,
+            friendly: traits.friendly || false,
+            homeBound: traits.homeBound || false,
+            smart: traits.smart || false,
+            thickSkin: traits.thickSkin || false,
+            mutable: traits.mutable || false,
+            immutable: traits.immutable || false,
+            unstable: traits.unstable || false,
+            carnivorous: traits.carnivorous || false,
+            judo: traits.judo || false,
+            antiVirus: traits.antiVirus || false
+        };
+        
+        // Backward compatibility: map old trait format to new format
+        // Old format: speed: 1 (unused), greed: 1 (1x multiplier = normal), carnivore: false
+        // New format: speed: 0 (normal), greed: 0 (normal), diet: +1 if carnivore
+        // Note: Old speed trait wasn't actually used, so we keep it as 0 (normal)
+        
+        // Map old greed format: greed=1 (1x multiplier) → greed=0 (normal), greed>1 → greed=1 (greedy)
+        if (traits.greed !== undefined) {
+            if (traits.greed === 1) {
+                // Old default (1x multiplier) maps to normal (0)
+                this.traits.greed = 0;
+            } else if (traits.greed > 1) {
+                // Old multiplier > 1 maps to greedy (+1)
+                this.traits.greed = 1;
+            }
+            // If traits.greed < 1, keep as-is (might be -1 for kind, or 0 for normal)
+        }
+        
+        // Map old carnivore boolean to diet trait
+        if (traits.carnivore === true) {
+            // Old carnivore: true → diet: +1 (carnivore)
+            this.traits.diet = 1;
+        }
         
         // Visual properties
         this.color = this.generateColor();
@@ -74,9 +123,11 @@ class Meemop {
     
     /**
      * Generate a color for this mee-mop based on traits
+     * TEMPORARY: Will be replaced in Phase 3 with new visual design
      */
     generateColor() {
         // Base colors - cute pastel creatures
+        // Temporary: slight variation based on diet trait (will be replaced in Phase 3)
         let colors = [
             color(255, 150, 180),   // Pink
             color(180, 150, 255),   // Purple
@@ -119,7 +170,14 @@ class Meemop {
         }
         
         // Check if should return home
-        let foodGoal = FOOD_NEEDED * this.traits.greed;
+        // Greed trait affects food goal: -1 (kind) = 0.8x, 0 (normal) = 1x, +1 (greedy) = 2x
+        let greedMultiplier = 1.0;
+        if (this.traits.greed === -1) {
+            greedMultiplier = 0.8;  // Kind/generous
+        } else if (this.traits.greed === 1) {
+            greedMultiplier = 2.0;  // Greedy
+        }
+        let foodGoal = FOOD_NEEDED * greedMultiplier;
         
         // On turns 1 and 2, continue gathering food even if we have enough (to get surplus)
         const shouldGatherSurplus = (currentTurn === 1 || currentTurn === 2);
@@ -199,8 +257,9 @@ class Meemop {
             // Skip pending food (already claimed by another mee-mop)
             if (food.pendingCollection) continue;
             
-            // Skip meat if not carnivore (for future)
-            if (food.isMeat && !this.traits.carnivore) continue;
+            // Skip meat if herbivore (diet -1), skip plants if carnivore (diet +1)
+            if (food.isMeat && this.traits.diet === -1) continue;  // Herbivore can't eat meat
+            if (!food.isMeat && this.traits.diet === 1) continue;  // Carnivore can't eat plants
             
             let d = abs(food.x - this.x) + abs(food.y - this.y); // Manhattan distance
             
@@ -364,10 +423,14 @@ class Meemop {
         // Check current position only
         let tile = getTile(this.x, this.y);
         
-        if (tile === TILE_FOOD) {
+        // Diet trait determines what can be eaten:
+        // -1 (herbivore): only plants, 0 (omnivore): both, +1 (carnivore): only meat
+        if (tile === TILE_FOOD && this.traits.diet !== 1) {
+            // Can eat plants if not carnivore
             this.food++;
             removeFood(this.x, this.y, this);
-        } else if (tile === TILE_MEAT && this.traits.carnivore) {
+        } else if (tile === TILE_MEAT && this.traits.diet !== -1) {
+            // Can eat meat if not herbivore
             this.food++;
             removeFood(this.x, this.y, this);
         }
@@ -421,9 +484,12 @@ class Meemop {
             for (let i = 0; i < numOffspring; i++) {
                 let spawnBurrow = findNearestAvailableBurrow(this.homeX, this.homeY);
                 if (spawnBurrow) {
-                    let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, {
-                        ...this.traits  // Copy traits (for now)
-                    });
+                    // Inherit traits from parent (both spectrum and binary)
+                    let inheritedTraits = {
+                        ...this.traits,        // Spectrum traits
+                        ...this.binaryTraits   // Binary traits
+                    };
+                    let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                     offspring.push(child);
                 }
             }
