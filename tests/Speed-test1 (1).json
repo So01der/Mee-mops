@@ -8,7 +8,7 @@
     "needsRerecord": false
   },
   "setup": {
-    "seed": 273022161466,
+    "seed": 285843122157,
     "turnsPerCycle": 5,
     "targetCycles": 1,
     "gridSize": 16,
@@ -50,7 +50,6 @@
           "mutable": false,
           "immutable": false,
           "unstable": false,
-          "carnivorous": false,
           "judo": false,
           "antiVirus": false
         }
@@ -123,19 +122,14 @@
       "meemops": [
         {
           "id": "m0",
-          "x": 8,
-          "y": 15,
-          "food": 1,
-          "isHome": true,
+          "x": 12,
+          "y": 11,
+          "food": 2,
+          "isHome": false,
           "isDead": false
         }
       ],
-      "food": [
-        {
-          "x": 12,
-          "y": 11
-        }
-      ],
+      "food": [],
       "meat": [],
       "events": []
     },
@@ -145,19 +139,14 @@
       "meemops": [
         {
           "id": "m0",
-          "x": 8,
-          "y": 15,
-          "food": 1,
+          "x": 15,
+          "y": 11,
+          "food": 2,
           "isHome": true,
           "isDead": false
         }
       ],
-      "food": [
-        {
-          "x": 12,
-          "y": 11
-        }
-      ],
+      "food": [],
       "meat": [],
       "events": []
     },
@@ -167,19 +156,14 @@
       "meemops": [
         {
           "id": "m0",
-          "x": 8,
-          "y": 15,
-          "food": 1,
+          "x": 15,
+          "y": 11,
+          "food": 2,
           "isHome": true,
           "isDead": false
         }
       ],
-      "food": [
-        {
-          "x": 12,
-          "y": 11
-        }
-      ],
+      "food": [],
       "meat": [],
       "events": []
     },
@@ -189,19 +173,14 @@
       "meemops": [
         {
           "id": "m0",
-          "x": 8,
-          "y": 15,
-          "food": 1,
+          "x": 15,
+          "y": 11,
+          "food": 2,
           "isHome": true,
           "isDead": false
         }
       ],
-      "food": [
-        {
-          "x": 12,
-          "y": 11
-        }
-      ],
+      "food": [],
       "meat": [],
       "events": []
     }
@@ -209,9 +188,9 @@
   "cycleSummaries": [
     {
       "afterCycle": 1,
-      "totalAlive": 1,
+      "totalAlive": 2,
       "totalDead": 0,
-      "reproductions": 0
+      "reproductions": 1
     }
   ]
 }

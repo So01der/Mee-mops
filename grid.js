@@ -37,6 +37,9 @@ const FOOD_ANIMATION_DURATION = 15; // Frames for food to disappear
 // occupancyGrid[y][x] = mee-mop reference or null
 let occupancyGrid = [];
 
+// Phase 6: Blood marks from combat - cleared at cycle end
+let bloodMarks = [];  // Array of {x, y} positions where battles occurred
+
 /**
  * Initialize the grid with empty tiles and burrows on edges
  * @param {number} initialFood - Amount of food to spawn initially (optional)
@@ -296,6 +299,9 @@ function drawGrid() {
     
     // Draw animating food (being collected)
     drawAnimatingFood();
+    
+    // Phase 6: Draw blood marks from combat
+    drawBloodMarks();
 }
 
 /**
@@ -501,6 +507,32 @@ function setOccupied(x, y, meemop) {
 function clearOccupied(x, y) {
     if (!isValidPosition(x, y)) return;
     occupancyGrid[y][x] = null;
+}
+
+/**
+ * Phase 6: Draw blood marks from combat
+ */
+function drawBloodMarks() {
+    if (typeof bloodMarks === 'undefined') return;
+    
+    colorMode(RGB, 255);
+    noStroke();
+    
+    for (let mark of bloodMarks) {
+        let screenX = mark.x * CELL_SIZE;
+        let screenY = mark.y * CELL_SIZE;
+        let cx = screenX + CELL_SIZE / 2;
+        let cy = screenY + CELL_SIZE / 2;
+        
+        // Draw dark red blood splatter
+        fill(120, 0, 0, 200); // Dark red with some transparency
+        // Draw multiple small splatters for effect
+        ellipse(cx, cy, 6, 6);
+        ellipse(cx - 3, cy + 2, 4, 4);
+        ellipse(cx + 3, cy + 2, 4, 4);
+        ellipse(cx - 2, cy - 2, 3, 3);
+        ellipse(cx + 2, cy - 2, 3, 3);
+    }
 }
 
 /**

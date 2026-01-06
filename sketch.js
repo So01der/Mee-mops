@@ -26,6 +26,9 @@ let animationQueue = [];  // Array of mee-mops with pending animations
 let currentAnimatingIndex = 0;  // Current position in queue (sequential mode)
 let shouldCompleteCycle = false;  // Flag to continue completing cycle after animations
 
+// Phase 6: Deferred combat results - applied when animations complete
+let deferredCombatResults = [];  // Array of {attacker, defender, winner, battleX, battleY}
+
 // Debug system
 let debugEnabled = false;
 let hoveredMeemop = null;
@@ -178,6 +181,8 @@ function draw() {
                     } else {
                         // All animations complete
                         isPlayingAnimation = false;
+                        // Phase 6: Apply deferred combat results after animations
+                        processDeferredCombat();
                         completeTurnLogic();
                         
                         // If we were completing a cycle, continue
@@ -198,6 +203,8 @@ function draw() {
             }
             if (allComplete) {
                 isPlayingAnimation = false;
+                // Phase 6: Apply deferred combat results after animations
+                processDeferredCombat();
                 completeTurnLogic();
                 
                 // If we were completing a cycle, continue
@@ -247,6 +254,11 @@ function stepTurn() {
     
     // Clear animation queue from previous turn
     animationQueue = [];
+    
+    // Phase 6: Clear deferred combat results from previous turn (should be empty, but ensure)
+    if (typeof deferredCombatResults !== 'undefined') {
+        deferredCombatResults = [];
+    }
     
     // STEP 1: Execute ALL game logic immediately (positions, food, state all update)
     if (turnOrder.length > 0) {
@@ -347,9 +359,41 @@ function stepTurn() {
 }
 
 /**
+ * Phase 6: Process deferred combat results after animations complete
+ */
+function processDeferredCombat() {
+    if (typeof deferredCombatResults === 'undefined' || deferredCombatResults.length === 0) {
+        return;
+    }
+    
+    // Process each deferred combat result
+    for (let result of deferredCombatResults) {
+        // Apply combat results (HP changes, deaths, food rewards)
+        Meemop.applyCombatResult(result, result.currentCycle, result.currentTurn);
+        
+        // Add blood mark at battle location
+        if (typeof bloodMarks !== 'undefined') {
+            // Check if blood mark already exists at this location
+            let exists = bloodMarks.some(mark => mark.x === result.battleX && mark.y === result.battleY);
+            if (!exists) {
+                bloodMarks.push({ x: result.battleX, y: result.battleY });
+            }
+        }
+    }
+    
+    // Clear deferred combat results after processing
+    deferredCombatResults = [];
+}
+
+/**
  * Complete turn logic (called after animations finish or if no animations)
  */
 function completeTurnLogic() {
+    // Phase 6: Process deferred combat if no animations (headless mode or no movement)
+    if (!isPlayingAnimation && typeof deferredCombatResults !== 'undefined' && deferredCombatResults.length > 0) {
+        processDeferredCombat();
+    }
+    
     currentTurn++;
     
     // Check if cycle is complete
@@ -422,6 +466,11 @@ function endCycle() {
     // Capture cycle summary for test recording (before advancing cycle)
     if (typeof captureCycleSummary === 'function') {
         captureCycleSummary(currentCycle, reproductionCount);
+    }
+    
+    // Phase 6: Clear blood marks at cycle end
+    if (typeof bloodMarks !== 'undefined') {
+        bloodMarks = [];
     }
     
     // Advance cycle
@@ -791,7 +840,8 @@ function updateDebugPanel(meemop) {
             'WANDER',
             'RETURN_HOME',
             'FLEE',
-            'HUNT'
+            'HUNT',
+            'STEAL'  // Phase 7c: Robber trait state
         ];
         
         // Map state names to their priorities
