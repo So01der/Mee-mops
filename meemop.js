@@ -52,6 +52,9 @@ class Meemop {
         this.hp = traits.hp !== undefined ? traits.hp : this.maxHp;  // Start with full HP
         this.hasCombatThisTurn = false;  // Track if this meemop has already fought this turn
         
+        // Phase 7d: Poisonous trait - track poisoned status
+        this.isPoisoned = traits.isPoisoned || false;
+        
         // Animation state
         this.animating = false;
         this.animStartX = x;
@@ -272,6 +275,22 @@ class Meemop {
             return BASE_DETECTION_RANGE + 2;  // Sensible
         }
         return BASE_DETECTION_RANGE;
+    }
+    
+    /**
+     * Check if this mee-mop is immune to poison
+     * Phase 7d: Poisonous mee-mops and mee-mops with immunity +1 are immune
+     */
+    isImmuneToPoison() {
+        // Poisonous mee-mops are immune to poison
+        if (this.binaryTraits.poisonous) {
+            return true;
+        }
+        // Immunity +1 makes mee-mop immune to poison
+        if (this.traits.immunity === 1) {
+            return true;
+        }
+        return false;
     }
     
     /**
@@ -755,6 +774,11 @@ class Meemop {
                 // Carnivores/cannibals gain food from kills
                 result.attacker.food += 1;
             }
+            
+            // Phase 7d: If defender was poisonous, poison the attacker (unless immune)
+            if ((result.defender.binaryTraits.poisonous || result.defender.isPoisoned) && !result.attacker.isImmuneToPoison()) {
+                result.attacker.isPoisoned = true;
+            }
         }
     }
     
@@ -1051,6 +1075,22 @@ class Meemop {
         if (this.hp <= 0 && !this.isDying) {
             this.die(currentCycle, currentTurn);
             return;
+        }
+        
+        // Phase 7d: Immunity -1: Die immediately if poisoned
+        if (this.traits.immunity === -1 && this.isPoisoned && !this.isDying) {
+            this.die(currentCycle, currentTurn);
+            return;
+        }
+        
+        // Phase 7d: Poison damage - lose 1 HP on turn 2 if poisoned (unless immune)
+        if (this.isPoisoned && currentTurn === 2 && !this.isImmuneToPoison()) {
+            this.hp = max(0, this.hp - 1);
+            // If HP reaches 0, die from poison
+            if (this.hp <= 0 && !this.isDying) {
+                this.die(currentCycle, currentTurn);
+                return;
+            }
         }
         
         // Phase 4: Speed +1 death check during turn 5
@@ -1673,7 +1713,8 @@ class Meemop {
         if (this.state === STATE_STOCKPILE || 
             this.state === STATE_FORAGE || 
             this.state === STATE_HUNT || 
-            this.state === STATE_WANDER) {
+            this.state === STATE_WANDER ||
+            this.state === STATE_STEAL) {  // Phase 7c: Robbers cannot move into burrows
             return false;
         }
         // Other states can move into burrows
@@ -1881,7 +1922,17 @@ class Meemop {
         } else if (tile === TILE_MEAT && this.traits.diet !== -1) {
             // Can eat meat if not herbivore
             this.food++;
+            
+            // Phase 7d: Check if meat is poisonous before removing it
+            let foodItem = foodPositions.find(f => f.x === this.x && f.y === this.y);
+            let meatIsPoisonous = foodItem && foodItem.isPoisonous === true;
+            
             removeFood(this.x, this.y, this);
+            
+            // Phase 7d: Apply poison effect if meat was poisonous (unless immune)
+            if (meatIsPoisonous && !this.isImmuneToPoison()) {
+                this.isPoisoned = true;
+            }
             
             // Phase 5: Scavenger trait - activate when omnivore picks up meat
             if (this.traits.diet === 0 && !this.binaryTraits.scavenger) {
@@ -2033,7 +2084,8 @@ class Meemop {
         this.isReturning = false;
         
         // Phase 6: HP regeneration - gain 1 HP per cycle survived, max 2
-        if (this.hp < this.maxHp) {
+        // Phase 7d: Poisoned mee-mops cannot regenerate HP
+        if (!this.isPoisoned && this.hp < this.maxHp) {
             this.hp = min(this.hp + 1, this.maxHp);
         }
         
@@ -2108,8 +2160,21 @@ class Meemop {
         // Clear occupancy immediately (so other mee-mops can move here)
         clearOccupied(this.x, this.y);
         // Leave meat behind (if not at home) - but mark it as pending until animation completes
+        // Phase 7d: Place poisonous meat if mee-mop is poisonous or poisoned
+        // Phase 7d: Fix bug - if dying during endCycle (turn > TURNS_PER_CYCLE), treat meat as placed at end of cycle
         if (!this.isHome) {
-            placeMeat(this.x, this.y, currentCycle, currentTurn);
+            let isPoisonousMeat = this.binaryTraits.poisonous || this.isPoisoned;
+            // If currentTurn exceeds TURNS_PER_CYCLE, we're in endCycle(), so treat meat as placed at end of current cycle
+            // This ensures meat placed during endCycle() doesn't get removed immediately
+            let meatCycle = currentCycle;
+            let meatTurn = currentTurn;
+            const turnsPerCycle = typeof TURNS_PER_CYCLE !== 'undefined' ? TURNS_PER_CYCLE : 5;
+            if (currentTurn > turnsPerCycle) {
+                // Meat placed during endCycle() is treated as placed at the end of the current cycle
+                // Use turn = turnsPerCycle to indicate it was placed at end of cycle
+                meatTurn = turnsPerCycle;
+            }
+            placeMeat(this.x, this.y, meatCycle, meatTurn, isPoisonousMeat);
         }
     }
     
@@ -2228,7 +2293,21 @@ class Meemop {
         } else {
             baseColor = color(255, 220, 100); // Yellow/gold (omnivore)
         }
-        return this.applyTint(baseColor);
+        let tintedColor = this.applyTint(baseColor);
+        
+        // Phase 7d: Add purple tint if poisoned
+        if (this.isPoisoned) {
+            let r = red(tintedColor);
+            let g = green(tintedColor);
+            let b = blue(tintedColor);
+            // Blend with purple (150, 50, 150) - 50% purple, 50% base
+            r = Math.round(r * 0.5 + 150 * 0.5);
+            g = Math.round(g * 0.5 + 50 * 0.5);
+            b = Math.round(b * 0.5 + 150 * 0.5);
+            tintedColor = color(r, g, b);
+        }
+        
+        return tintedColor;
     }
     
     /**
@@ -2284,7 +2363,21 @@ class Meemop {
             finalColor = color(r, g, b);
         }
         
-        return this.applyTint(finalColor);
+        let tintedColor = this.applyTint(finalColor);
+        
+        // Phase 7d: Add purple tint if poisoned
+        if (this.isPoisoned) {
+            let r = red(tintedColor);
+            let g = green(tintedColor);
+            let b = blue(tintedColor);
+            // Blend with purple (150, 50, 150) - 50% purple, 50% base
+            r = Math.round(r * 0.5 + 150 * 0.5);
+            g = Math.round(g * 0.5 + 50 * 0.5);
+            b = Math.round(b * 0.5 + 150 * 0.5);
+            tintedColor = color(r, g, b);
+        }
+        
+        return tintedColor;
     }
     
     /**
@@ -2532,8 +2625,9 @@ class Meemop {
         if (this.binaryTraits.robber) {
             indicators.push({ angle: angleStep * 5, color: color(255, 150, 50, alpha) }); // Orange
         }
+        // Phase 7d: Poisonous trait indicator
         if (this.binaryTraits.poisonous) {
-            indicators.push({ angle: angleStep * 6, color: color(150, 50, 150, alpha) }); // Purple
+            indicators.push({ angle: angleStep * 6, color: color(150, 50, 150, alpha) }); // Purple dot
         }
         if (this.binaryTraits.smart) {
             indicators.push({ angle: angleStep * 7, color: color(255, 215, 0, alpha) }); // Gold
@@ -2549,7 +2643,9 @@ class Meemop {
             let x = cos(indicator.angle) * radius;
             let y = sin(indicator.angle) * radius;
             fill(indicator.color);
-            ellipse(x, y, 3, 3); // 3px diameter dots
+            // Phase 7d: Make poisonous indicator slightly larger (4px) for better visibility
+            let dotSize = (indicator.angle === angleStep * 6 && this.binaryTraits.poisonous) ? 4 : 3;
+            ellipse(x, y, dotSize, dotSize);
         }
     }
 }

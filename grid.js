@@ -154,11 +154,12 @@ function removeFood(x, y, collector = null) {
  * @param {number} y - Y coordinate
  * @param {number} cyclePlaced - Cycle number when meat was placed
  * @param {number} turnPlaced - Turn number when meat was placed
+ * @param {boolean} isPoisonous - Whether the meat is poisonous (Phase 7d)
  */
-function placeMeat(x, y, cyclePlaced, turnPlaced) {
+function placeMeat(x, y, cyclePlaced, turnPlaced, isPoisonous = false) {
     if (grid[x][y] === TILE_EMPTY) {
         grid[x][y] = TILE_MEAT;
-        foodPositions.push({ x: x, y: y, isMeat: true, cyclePlaced: cyclePlaced, turnPlaced: turnPlaced });
+        foodPositions.push({ x: x, y: y, isMeat: true, isPoisonous: isPoisonous, cyclePlaced: cyclePlaced, turnPlaced: turnPlaced });
     }
 }
 
@@ -175,7 +176,11 @@ function decomposeMeat(currentCycle, currentTurn) {
             // Meat decomposes after 1 cycle
             // If placed during cycle N, it's available during cycle N+1, decomposes at start of cycle N+2
             // Meat placed at end of cycle N decomposes at start of cycle N+2 (after cycle N+1 completes)
-            if (currentCycle >= food.cyclePlaced + 2) {
+            // Phase 7d: Meat placed during a cycle should be treated as placed at the end of that cycle
+            // So meat placed in cycle N decomposes when currentCycle > cyclePlaced + 1
+            // (i.e., decomposes at start of cycle N+2, after being available in cycle N+1)
+            // Use > instead of >= to ensure meat placed during cycle N doesn't decompose until after cycle N+1 completes
+            if (currentCycle > food.cyclePlaced + 1) {
                 // Remove the meat
                 grid[food.x][food.y] = TILE_EMPTY;
                 foodPositions.splice(i, 1);
@@ -273,8 +278,25 @@ function drawGrid() {
                 noStroke();
                 rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
                 
-                // Meat item
-                fill(COLOR_MEAT);
+                // Find the meat in foodPositions to check if it's poisonous
+                let meatItem = foodPositions.find(f => f.x === x && f.y === y && f.isMeat);
+                let isPoisonous = meatItem && meatItem.isPoisonous === true;
+                
+                // Meat item - apply purple tint if poisonous
+                let meatColor = COLOR_MEAT;
+                if (isPoisonous) {
+                    // Phase 7d: Apply purple tint to poisonous meat
+                    let r = red(COLOR_MEAT);
+                    let g = green(COLOR_MEAT);
+                    let b = blue(COLOR_MEAT);
+                    // Blend with purple (150, 50, 150) - 60% purple, 40% base meat color
+                    r = Math.round(r * 0.4 + 150 * 0.6);
+                    g = Math.round(g * 0.4 + 50 * 0.6);
+                    b = Math.round(b * 0.4 + 150 * 0.6);
+                    meatColor = color(r, g, b);
+                }
+                
+                fill(meatColor);
                 let cx = screenX + CELL_SIZE/2;
                 let cy = screenY + CELL_SIZE/2;
                 ellipse(cx, cy, CELL_SIZE * 0.5, CELL_SIZE * 0.4);
@@ -324,8 +346,21 @@ function drawPendingFood() {
                 noStroke();
                 rect(screenX, screenY, CELL_SIZE, CELL_SIZE);
                 
+                // Phase 7d: Apply purple tint if meat is poisonous
+                let meatColor = COLOR_MEAT;
+                if (food.isPoisonous) {
+                    let r = red(COLOR_MEAT);
+                    let g = green(COLOR_MEAT);
+                    let b = blue(COLOR_MEAT);
+                    // Blend with purple (150, 50, 150) - 60% purple, 40% base meat color
+                    r = Math.round(r * 0.4 + 150 * 0.6);
+                    g = Math.round(g * 0.4 + 50 * 0.6);
+                    b = Math.round(b * 0.4 + 150 * 0.6);
+                    meatColor = color(r, g, b);
+                }
+                
                 // Meat item
-                fill(COLOR_MEAT);
+                fill(meatColor);
                 ellipse(cx, cy, CELL_SIZE * 0.5, CELL_SIZE * 0.4);
                 
                 // Bone
@@ -385,8 +420,19 @@ function drawAnimatingFood() {
                 translate(cx, cy);
                 scale(scaleFactor);
                 
+                // Phase 7d: Apply purple tint if meat is poisonous
+                let meatR = 180;
+                let meatG = 60;
+                let meatB = 60;
+                if (food.isPoisonous) {
+                    // Blend with purple (150, 50, 150) - 60% purple, 40% base meat color
+                    meatR = Math.round(meatR * 0.4 + 150 * 0.6);
+                    meatG = Math.round(meatG * 0.4 + 50 * 0.6);
+                    meatB = Math.round(meatB * 0.4 + 150 * 0.6);
+                }
+                
                 // Meat color with alpha
-                fill(180, 60, 60, alpha);
+                fill(meatR, meatG, meatB, alpha);
                 ellipse(0, 0, CELL_SIZE * 0.5, CELL_SIZE * 0.4);
                 
                 // Bone

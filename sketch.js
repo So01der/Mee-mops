@@ -913,6 +913,10 @@ function updateDebugPanel(meemop) {
     html += `<div class="debug-item"><span class="debug-label">Steps Per Turn:</span><span class="debug-value">${meemop.getStepsPerTurn()}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Attack Power:</span><span class="debug-value">${meemop.getAttackPower().toFixed(0)}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">HP:</span><span class="debug-value">${meemop.hp}/${meemop.maxHp}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Poisoned:</span><span class="debug-value">${meemop.isPoisoned ? 'Yes' : 'No'}</span></div>`;
+    html += `<div class="debug-item">`;
+    html += `<button class="debug-button" onclick="togglePoisoned()" style="margin-top: 5px;">${meemop.isPoisoned ? 'Cure Poison' : 'Poison'}</button>`;
+    html += `</div>`;
     html += `<div class="debug-item"><span class="debug-label">Staying Home:</span><span class="debug-value">${meemop.stayingHomeThisCycle ? 'Yes' : 'No'}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">Animating:</span><span class="debug-value">${meemop.animating ? 'Yes' : 'No'}</span></div>`;
     html += '</div>';
@@ -976,6 +980,22 @@ function updateBinaryTrait(traitName, value) {
     
     // Visual appearance updates automatically since draw() reads traits directly each frame
     // Behavior color (bottom circle) reads binary traits directly in getBehaviorColor()
+    
+    // Refresh the debug panel to show updated values
+    updateDebugPanel(selectedMeemop);
+}
+
+/**
+ * Toggle poisoned status for selected mee-mop
+ */
+function togglePoisoned() {
+    if (!selectedMeemop) return;
+    
+    // Toggle poisoned status
+    selectedMeemop.isPoisoned = !selectedMeemop.isPoisoned;
+    
+    // Visual appearance updates automatically since draw() reads isPoisoned directly each frame
+    // Both getDietColor() and getBehaviorColor() check isPoisoned and apply purple tint
     
     // Refresh the debug panel to show updated values
     updateDebugPanel(selectedMeemop);

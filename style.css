@@ -415,6 +415,25 @@ footer {
     font-weight: 600;
 }
 
+.debug-button {
+    background-color: var(--bg-secondary);
+    color: var(--text-light);
+    border: 1px solid var(--border-color);
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background-color 0.2s;
+}
+
+.debug-button:hover {
+    background-color: var(--bg-tertiary);
+}
+
+.debug-button:active {
+    background-color: var(--accent-color);
+}
+
 .debug-trait {
     display: inline-block;
     padding: 2px 6px;
