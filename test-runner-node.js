@@ -186,7 +186,7 @@ function loadSimulation(context) {
         function initializeTurnOrder() {
             turnOrder = [];
             for (var i = 0; i < meemops.length; i++) {
-                if (!meemops[i].isDead) {
+                if (!meemops[i].isDead && !meemops[i].isDying) {
                     turnOrder.push(i);
                 }
             }
@@ -222,7 +222,7 @@ function loadSimulation(context) {
                 }
             }
             
-            meemops = meemops.filter(function(m) { return !m.isDead; });
+            meemops = meemops.filter(function(m) { return !m.isDead && !m.isDying; });
             for (var n = 0; n < allOffspring.length; n++) {
                 meemops.push(allOffspring[n]);
             }
@@ -400,7 +400,7 @@ function stepTurnHeadless(ctx) {
             let meemopIndex = ctx.turnOrder[index];
             
             if (meemopIndex >= 0 && meemopIndex < ctx.meemops.length && 
-                ctx.meemops[meemopIndex] && !ctx.meemops[meemopIndex].isDead) {
+                ctx.meemops[meemopIndex] && !ctx.meemops[meemopIndex].isDead && !ctx.meemops[meemopIndex].isDying) {
                 ctx.meemops[meemopIndex].takeTurn(ctx.currentTurn, true);
             }
             

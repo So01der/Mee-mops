@@ -239,7 +239,7 @@ function stepTurnHeadless() {
             let meemopIndex = turnOrder[index];
             
             // Make sure index is valid and mee-mop is alive
-            if (meemopIndex >= 0 && meemopIndex < meemops.length && meemops[meemopIndex] && !meemops[meemopIndex].isDead) {
+            if (meemopIndex >= 0 && meemopIndex < meemops.length && meemops[meemopIndex] && !meemops[meemopIndex].isDead && !meemops[meemopIndex].isDying) {
                 // Execute turn logic (this updates x, y immediately)
                 meemops[meemopIndex].takeTurn(currentTurn, true); // Pass true to record instead of animate
             }

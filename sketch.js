@@ -121,7 +121,7 @@ function initializeTurnOrder() {
     // Create array of indices for all living mee-mops
     turnOrder = [];
     for (let i = 0; i < meemops.length; i++) {
-        if (!meemops[i].isDead) {
+        if (!meemops[i].isDead && !meemops[i].isDying) {
             turnOrder.push(i);
         }
     }
@@ -249,7 +249,7 @@ function stepTurn() {
         return;
     }
     
-    // Decompose old meat (meat older than 1 turn)
+    // Decompose old meat (meat older than 2 cycles)
     decomposeMeat(currentCycle, currentTurn);
     
     // Clear animation queue from previous turn
@@ -272,7 +272,7 @@ function stepTurn() {
             let meemopIndex = turnOrder[index];
             
             // Make sure index is valid and mee-mop is alive
-            if (meemopIndex >= 0 && meemopIndex < meemops.length && meemops[meemopIndex] && !meemops[meemopIndex].isDead) {
+            if (meemopIndex >= 0 && meemopIndex < meemops.length && meemops[meemopIndex] && !meemops[meemopIndex].isDead && !meemops[meemopIndex].isDying) {
                 // Record starting position before turn
                 let startX = meemops[meemopIndex].x;
                 let startY = meemops[meemopIndex].y;
@@ -451,8 +451,8 @@ function endCycle() {
     // Count reproductions for test recording
     let reproductionCount = allOffspring.length;
     
-    // Remove dead mee-mops
-    meemops = meemops.filter(m => !m.isDead);
+    // Remove dead and dying mee-mops
+    meemops = meemops.filter(m => !m.isDead && !m.isDying);
     
     // Add offspring
     meemops.push(...allOffspring);
@@ -816,6 +816,7 @@ function updateDebugPanel(meemop) {
     // Basic Info
     html += '<div class="debug-section">';
     html += '<div class="debug-section-title">Basic Info</div>';
+    html += `<div class="debug-item"><span class="debug-label">ID:</span><span class="debug-value">${meemop.id}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">State:</span><span class="debug-value">${meemop.state || 'N/A'}</span></div>`;
     
     // State Priorities (Collapsible)

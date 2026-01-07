@@ -164,25 +164,29 @@ function placeMeat(x, y, cyclePlaced, turnPlaced, isPoisonous = false) {
 }
 
 /**
- * Decompose meat that is older than 1 cycle
+ * Decompose meat that is older than 2 cycles
  * @param {number} currentCycle - Current cycle number
  * @param {number} currentTurn - Current turn number
  */
 function decomposeMeat(currentCycle, currentTurn) {
-    // Find and remove meat that is older than 1 cycle
+    // Find and remove meat that is older than 2 cycles
     for (let i = foodPositions.length - 1; i >= 0; i--) {
         let food = foodPositions[i];
         if (food.isMeat && food.cyclePlaced !== undefined) {
-            // Meat decomposes after 1 cycle
-            // If placed during cycle N, it's available during cycle N+1, decomposes at start of cycle N+2
-            // Meat placed at end of cycle N decomposes at start of cycle N+2 (after cycle N+1 completes)
-            // Phase 7d: Meat placed during a cycle should be treated as placed at the end of that cycle
-            // So meat placed in cycle N decomposes when currentCycle > cyclePlaced + 1
-            // (i.e., decomposes at start of cycle N+2, after being available in cycle N+1)
-            // Use > instead of >= to ensure meat placed during cycle N doesn't decompose until after cycle N+1 completes
-            if (currentCycle > food.cyclePlaced + 1) {
-                // Remove the meat
-                grid[food.x][food.y] = TILE_EMPTY;
+            // Skip meat that is being animated (eaten) - let the animation system handle removal
+            if (food.pendingCollection || food.animating) {
+                continue;
+            }
+            
+            // Meat decomposes after 2 cycles
+            // If placed during cycle N, it's available during cycles N+1 and N+2, decomposes at start of cycle N+3
+            // Use > instead of >= to ensure meat placed during cycle N doesn't decompose until after cycle N+2 completes
+            if (currentCycle > food.cyclePlaced + 2) {
+                // Only clear the grid if it's still TILE_MEAT at this position
+                // (prevents accidentally clearing food that was spawned at the same location)
+                if (grid[food.x][food.y] === TILE_MEAT) {
+                    grid[food.x][food.y] = TILE_EMPTY;
+                }
                 foodPositions.splice(i, 1);
             }
         }
@@ -470,22 +474,28 @@ function drawAnimatingFood() {
  * Check if mee-mops have reached food they're collecting and start animations
  */
 function checkFoodCollection() {
-    for (let food of foodPositions) {
+    for (let i = foodPositions.length - 1; i >= 0; i--) {
+        let food = foodPositions[i];
         if (food && food.pendingCollection && !food.animating && food.collector) {
             // Check if collector mee-mop's display position matches food position
             let meemop = food.collector;
-            if (meemop && !meemop.isDead) {
-                // Check if mee-mop's display position is close to food (within 0.5 tiles)
-                let dx = abs(meemop.displayX - food.x);
-                let dy = abs(meemop.displayY - food.y);
-                
-                if (dx < 0.5 && dy < 0.5) {
-                    // Mee-mop has reached the food! Start animation
-                    food.animating = true;
-                    food.animProgress = 0;
-                    food.animDuration = FOOD_ANIMATION_DURATION;
-                    food.pendingCollection = false;
-                }
+            
+            // If collector died or is dying, remove the entry (grid is already clear)
+            if (!meemop || meemop.isDead || meemop.isDying) {
+                foodPositions.splice(i, 1);
+                continue;
+            }
+            
+            // Check if mee-mop's display position is close to food (within 0.5 tiles)
+            let dx = abs(meemop.displayX - food.x);
+            let dy = abs(meemop.displayY - food.y);
+            
+            if (dx < 0.5 && dy < 0.5) {
+                // Mee-mop has reached the food! Start animation
+                food.animating = true;
+                food.animProgress = 0;
+                food.animDuration = FOOD_ANIMATION_DURATION;
+                food.pendingCollection = false;
             }
         }
     }

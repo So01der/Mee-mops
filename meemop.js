@@ -3,6 +3,9 @@
 // List of all mee-mops in the simulation
 let meemops = [];
 
+// ID counter for mee-mops (increments each time a mee-mop is created)
+let nextMeemopId = 1;
+
 // Mee-mop configuration
 const FOOD_NEEDED = 1;           // Food needed to survive a cycle
 const FOOD_TO_REPRODUCE = 2;     // Food needed to reproduce
@@ -22,6 +25,9 @@ const STATE_STEAL = 'STEAL';  // Phase 7: Robber trait state
  */
 class Meemop {
     constructor(x, y, homeX, homeY, traits = {}) {
+        // Unique ID based on birth order
+        this.id = nextMeemopId++;
+        
         // Grid position (for logic)
         this.x = x;
         this.y = y;
@@ -1954,6 +1960,10 @@ class Meemop {
      */
     endCycle(currentCycle, currentTurn) {
         let offspring = [];
+
+        if (this.isDead) {
+            return offspring;
+        }
         
         // Phase 4: Speed +1 death condition - die if not in burrow with food by turn 5
         // Check happens at end of cycle (currentTurn is 6, meaning turn 5 just completed)
@@ -2692,13 +2702,15 @@ function clearMeemops() {
     // Clear occupancy grid
     clearOccupancyGrid();
     meemops = [];
+    // Reset ID counter when clearing all mee-mops
+    nextMeemopId = 1;
 }
 
 /**
  * Count living mee-mops
  */
 function countMeemops() {
-    return meemops.filter(m => !m.isDead).length;
+    return meemops.filter(m => !m.isDead && !m.isDying).length;
 }
 
 /**
