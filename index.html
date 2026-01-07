@@ -47,6 +47,7 @@
                     <button id="btn-settings" onclick="toggleSettings()">Settings</button>
                     <button id="btn-debug" onclick="toggleDebug()">Debug</button>
                     <button id="btn-editor" onclick="toggleEditor()">Editor</button>
+                    <button id="btn-genealogy" onclick="toggleGenealogy()">Family Tree</button>
                 </div>
             </div>
             
@@ -143,6 +144,14 @@
                 </div>
             </div>
             
+            <!-- Genealogy Panel -->
+            <div id="genealogy-panel" class="genealogy-panel" style="display: none;">
+                <h3>Family Tree</h3>
+                <div id="genealogy-content">
+                    <canvas id="genealogy-canvas"></canvas>
+                </div>
+            </div>
+            
             <!-- Settings Panel -->
             <div id="settings-panel" class="settings-panel" style="display: none;">
                 <h2>Settings</h2>
@@ -226,6 +235,7 @@
     <script src="map-editor.js"></script>
     <script src="test-recorder.js"></script>
     <script src="test-runner.js"></script>
+    <script src="genealogy.js"></script>
     <script src="sketch.js"></script>
 </body>
 </html>

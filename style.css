@@ -347,6 +347,43 @@ footer {
     border: 2px solid var(--accent-tertiary);
 }
 
+/* Genealogy Panel */
+.genealogy-panel {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    width: 400px;
+    max-height: 80vh;
+    background: var(--bg-card);
+    border: 2px solid #8b4c8b;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 4px 20px rgba(139, 76, 139, 0.3);
+    z-index: 1000;
+    overflow: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+}
+
+.genealogy-panel h3 {
+    color: #8b4c8b;
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    border-bottom: 1px solid rgba(139, 76, 139, 0.3);
+    padding-bottom: 8px;
+}
+
+#genealogy-content {
+    width: 100%;
+    overflow: auto;
+}
+
+#genealogy-canvas {
+    display: block;
+    background: var(--bg-secondary);
+    border-radius: 6px;
+}
+
 /* Debug Panel */
 .debug-panel {
     position: fixed;
@@ -641,6 +678,17 @@ footer {
 #btn-editor.active {
     background: rgba(243, 148, 34, 0.3);
     box-shadow: 0 0 15px rgba(243, 148, 34, 0.5);
+}
+
+#btn-genealogy {
+    background: rgba(139, 76, 139, 0.15);
+    color: #8b4c8b;
+    border: 2px solid #8b4c8b;
+}
+
+#btn-genealogy.active {
+    background: rgba(139, 76, 139, 0.3);
+    box-shadow: 0 0 15px rgba(139, 76, 139, 0.5);
 }
 
 /* Editor Panel */
@@ -991,6 +1039,13 @@ footer {
         width: calc(100% - 40px);
         right: 20px;
         left: 20px;
+        max-height: 60vh;
+    }
+    
+    .genealogy-panel {
+        width: calc(100% - 40px);
+        left: 20px;
+        right: 20px;
         max-height: 60vh;
     }
 }

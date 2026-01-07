@@ -34,6 +34,9 @@ let debugEnabled = false;
 let hoveredMeemop = null;
 // Note: selectedMeemop is declared in map-editor.js and shared between debug and editor
 
+// Genealogy highlighting
+let highlightedMeemopFromGenealogy = null; // Mee-mop highlighted from genealogy tree
+
 /**
  * p5.js setup - runs once at start
  */
@@ -83,6 +86,9 @@ function setup() {
     
     // Initialize seed display
     updateSeedDisplay();
+    
+    // Initialize genealogy canvas (will be created when panel is first opened)
+    // The canvas will be initialized in toggleGenealogy() when needed
 }
 
 /**
@@ -108,6 +114,11 @@ function initSimulation() {
     
     // Initialize turn order
     initializeTurnOrder();
+    
+    // Record genealogy snapshot for cycle 1
+    if (typeof recordCycleSnapshot === 'function') {
+        recordCycleSnapshot(currentCycle);
+    }
     
     // Update UI
     updateStats();
@@ -217,6 +228,22 @@ function draw() {
     
     // Draw all mee-mops
     drawMeemops();
+    
+    // Draw highlight for mee-mop selected from genealogy tree
+    // Check if highlighted mee-mop still exists and is alive
+    if (highlightedMeemopFromGenealogy) {
+        // Verify it still exists in the current mee-mops array
+        let stillExists = meemops.includes(highlightedMeemopFromGenealogy);
+        if (!stillExists || highlightedMeemopFromGenealogy.isDead || highlightedMeemopFromGenealogy.isDying) {
+            // Clear highlight if mee-mop no longer exists or is dead
+            highlightedMeemopFromGenealogy = null;
+            if (typeof clearGenealogyHighlight === 'function') {
+                clearGenealogyHighlight();
+            }
+        } else {
+            drawMeemopHighlight(highlightedMeemopFromGenealogy);
+        }
+    }
     
     // Editor: Draw visual feedback (highlight hovered tile)
     if (editorEnabled) {
@@ -477,6 +504,11 @@ function endCycle() {
     currentCycle++;
     currentTurn = 1;
     
+    // Record genealogy snapshot at start of new cycle
+    if (typeof recordCycleSnapshot === 'function') {
+        recordCycleSnapshot(currentCycle);
+    }
+    
     // Check for extinction
     if (meemops.length === 0) {
         isPlaying = false;
@@ -497,6 +529,14 @@ function togglePlay() {
  * Reset the simulation
  */
 function resetSimulation() {
+    // Clear genealogy history
+    if (typeof clearGenealogyHistory === 'function') {
+        clearGenealogyHistory();
+    }
+    
+    // Clear genealogy highlight
+    highlightedMeemopFromGenealogy = null;
+    
     // Generate a new seed when resetting
     let newSeed = generateSeed();
     seedRandom(newSeed);
@@ -570,6 +610,53 @@ function randomizeSeed() {
     if (seedInput) {
         seedInput.value = '';
     }
+}
+
+/**
+ * Highlight a mee-mop by ID (called from genealogy tree)
+ * @param {number|null} meemopId - ID of mee-mop to highlight, or null to clear highlight
+ */
+function highlightMeemopById(meemopId) {
+    if (meemopId === null) {
+        highlightedMeemopFromGenealogy = null;
+        return;
+    }
+    
+    // Find mee-mop by ID
+    highlightedMeemopFromGenealogy = meemops.find(m => m.id === meemopId && !m.isDead && !m.isDying);
+    
+    // If not found in current mee-mops, it might be dead or from a past cycle
+    if (!highlightedMeemopFromGenealogy) {
+        // Try to find it even if dead (for historical reference)
+        highlightedMeemopFromGenealogy = meemops.find(m => m.id === meemopId);
+    }
+}
+
+/**
+ * Draw highlight around a mee-mop
+ */
+function drawMeemopHighlight(meemop) {
+    if (!meemop) return;
+    
+    // Use display position for highlighting
+    let screenX = meemop.displayX * CELL_SIZE + CELL_SIZE / 2;
+    let screenY = meemop.displayY * CELL_SIZE + CELL_SIZE / 2;
+    
+    // Draw pulsing yellow highlight circle
+    let pulse = sin(frameCount * 0.2) * 0.3 + 0.7; // Pulse between 0.4 and 1.0
+    let highlightSize = CELL_SIZE * 0.7 * pulse;
+    
+    push();
+    noFill();
+    stroke(255, 255, 0, 200); // Yellow highlight
+    strokeWeight(3);
+    ellipse(screenX, screenY, highlightSize, highlightSize);
+    
+    // Draw outer glow
+    stroke(255, 255, 0, 100);
+    strokeWeight(1);
+    ellipse(screenX, screenY, highlightSize + 4, highlightSize + 4);
+    pop();
 }
 
 /**
@@ -817,6 +904,7 @@ function updateDebugPanel(meemop) {
     html += '<div class="debug-section">';
     html += '<div class="debug-section-title">Basic Info</div>';
     html += `<div class="debug-item"><span class="debug-label">ID:</span><span class="debug-value">${meemop.id}</span></div>`;
+    html += `<div class="debug-item"><span class="debug-label">Parent ID:</span><span class="debug-value">${meemop.parentId !== null && meemop.parentId !== undefined ? meemop.parentId : 'None'}</span></div>`;
     html += `<div class="debug-item"><span class="debug-label">State:</span><span class="debug-value">${meemop.state || 'N/A'}</span></div>`;
     
     // State Priorities (Collapsible)

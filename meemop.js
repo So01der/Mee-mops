@@ -128,6 +128,10 @@ class Meemop {
         // Scavenger trait: track if has eaten meat (activates scavenger behavior)
         this.hasEatenMeat = traits.hasEatenMeat || false;
         
+        // Genealogy tracking
+        this.parentId = traits.parentId || null;  // ID of parent (null for initial mee-mops)
+        this.causeOfDeath = null;  // Will be set when die() is called: 'starvation', 'combat', or 'other'
+        
         // Backward compatibility: map old trait format to new format
         // Old format: speed: 1 (unused), greed: 1 (1x multiplier = normal), carnivore: false
         // New format: speed: 0 (normal), greed: 0 (normal), diet: +1 if carnivore
@@ -756,12 +760,12 @@ class Meemop {
         if (result.attackerDied) {
             // Clear occupancy if attacker dies
             clearOccupied(result.attacker.x, result.attacker.y);
-            result.attacker.die(currentCycle, currentTurn);
+            result.attacker.die(currentCycle, currentTurn, 'combat');
         }
         if (result.defenderDied) {
             // Clear defender's position (attacker has already moved there visually)
             clearOccupied(result.battleX, result.battleY);
-            result.defender.die(currentCycle, currentTurn);
+            result.defender.die(currentCycle, currentTurn, 'combat');
             
             // Set attacker's occupancy at battle location (defender is now gone)
             if (!result.attackerDied) {
@@ -1079,13 +1083,13 @@ class Meemop {
         
         // Phase 6: Check if HP is 0 or below (die from combat damage)
         if (this.hp <= 0 && !this.isDying) {
-            this.die(currentCycle, currentTurn);
+            this.die(currentCycle, currentTurn, 'combat');
             return;
         }
         
         // Phase 7d: Immunity -1: Die immediately if poisoned
         if (this.traits.immunity === -1 && this.isPoisoned && !this.isDying) {
-            this.die(currentCycle, currentTurn);
+            this.die(currentCycle, currentTurn, 'other');
             return;
         }
         
@@ -1094,7 +1098,7 @@ class Meemop {
             this.hp = max(0, this.hp - 1);
             // If HP reaches 0, die from poison
             if (this.hp <= 0 && !this.isDying) {
-                this.die(currentCycle, currentTurn);
+                this.die(currentCycle, currentTurn, 'other');
                 return;
             }
         }
@@ -1970,14 +1974,14 @@ class Meemop {
         if (this.traits.speed === 1 && currentTurn === 6) {
             // Fast mee-mops must be in a burrow AND have food by end of turn 5
             if (!this.isHome || this.food < FOOD_NEEDED) {
-                this.die(currentCycle, currentTurn);
+                this.die(currentCycle, currentTurn, 'starvation');
                 return offspring;
             }
         }
         
         // If not home, die (normal survival check)
         if (!this.isHome) {
-            this.die(currentCycle, currentTurn);
+            this.die(currentCycle, currentTurn, 'starvation');
             return offspring;
         }
         
@@ -1985,7 +1989,7 @@ class Meemop {
         if (this.traits.fertility === -1) {
             // Infertile: cannot reproduce, just check survival
             if (this.food < FOOD_NEEDED) {
-                this.die(currentCycle, currentTurn);
+                this.die(currentCycle, currentTurn, 'starvation');
                 return offspring;
             }
             // Consume food for survival
@@ -2046,7 +2050,8 @@ class Meemop {
                         visitedBurrows: [],    // Reset visited burrows for Nomadic
                         originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
                         originalHomeY: spawnBurrow.y,
-                        hasEatenMeat: false    // Reset meat eating status
+                        hasEatenMeat: false,   // Reset meat eating status
+                        parentId: this.id     // Track parent for genealogy
                         // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
                     };
                     let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
@@ -2057,7 +2062,7 @@ class Meemop {
         } else {
             // Normal case: need FOOD_NEEDED for survival
             if (this.food < FOOD_NEEDED) {
-                this.die(currentCycle, currentTurn);
+                this.die(currentCycle, currentTurn, 'starvation');
                 return offspring;
             }
             
@@ -2162,8 +2167,17 @@ class Meemop {
      * This mee-mop dies
      * @param {number} currentCycle - Current cycle number when dying
      * @param {number} currentTurn - Current turn number when dying
+     * @param {string} cause - Cause of death: 'starvation', 'combat', or 'other'
      */
-    die(currentCycle, currentTurn) {
+    die(currentCycle, currentTurn, cause = 'other') {
+        // Record cause of death for genealogy
+        this.causeOfDeath = cause;
+        
+        // Notify genealogy system of death
+        if (typeof recordDeath === 'function') {
+            recordDeath(this.id, cause);
+        }
+        
         // Start death animation instead of immediately marking as dead
         this.isDying = true;
         this.deathAnimProgress = 0;
