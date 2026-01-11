@@ -2083,7 +2083,8 @@ class Meemop {
                             visitedBurrows: [],    // Reset visited burrows for Nomadic
                             originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
                             originalHomeY: spawnBurrow.y,
-                            hasEatenMeat: false    // Reset meat eating status
+                            hasEatenMeat: false,   // Reset meat eating status
+                            parentId: this.id     // Track parent for genealogy
                             // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
                         };
                         let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);

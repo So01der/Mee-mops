@@ -631,6 +631,36 @@ function clearGenealogyHighlight() {
 }
 
 /**
+ * Toggle fullscreen mode for genealogy panel
+ */
+function toggleGenealogyFullscreen() {
+    let panel = document.getElementById('genealogy-panel');
+    let btn = document.getElementById('btn-genealogy-fullscreen');
+    
+    if (!panel || !btn) return;
+    
+    // Toggle fullscreen class
+    panel.classList.toggle('fullscreen');
+    
+    // Update button text/symbol
+    if (panel.classList.contains('fullscreen')) {
+        btn.textContent = '⤓'; // Exit fullscreen symbol
+        btn.title = 'Exit Fullscreen';
+    } else {
+        btn.textContent = '⛶'; // Enter fullscreen symbol
+        btn.title = 'Enter Fullscreen';
+    }
+    
+    // Redraw tree to fit new size
+    if (genealogyPanelVisible) {
+        // Small delay to allow CSS transition to complete
+        setTimeout(() => {
+            drawGenealogyTree();
+        }, 100);
+    }
+}
+
+/**
  * Toggle genealogy panel visibility
  */
 function toggleGenealogy() {
@@ -662,6 +692,14 @@ function toggleGenealogy() {
         panel.style.display = 'none';
         btn.textContent = 'Family Tree';
         btn.classList.remove('active');
+        
+        // Exit fullscreen when closing
+        panel.classList.remove('fullscreen');
+        let fullscreenBtn = document.getElementById('btn-genealogy-fullscreen');
+        if (fullscreenBtn) {
+            fullscreenBtn.textContent = '⛶';
+            fullscreenBtn.title = 'Enter Fullscreen';
+        }
         
         // Clear highlight when closing
         highlightedMeemopId = null;
