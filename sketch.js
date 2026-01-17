@@ -18,6 +18,11 @@ let FOOD_PER_CYCLE = 20;  // Base food spawned per cycle (configurable)
 let FOOD_RANDOM_RANGE = 5;  // Random variation added to food spawn
 let INITIAL_MEEMOPS = 6;  // Number of mee-mops at simulation start (only reproduction adds more)
 
+// Genetic mutation settings
+let MUTATIONS_ENABLED = false;  // Enable/disable mutations
+let MUTATION_CHANCE = 0.1;      // Probability of mutation (0.0 to 1.0, default 10%)
+let MUTATION_COUNT = 1;         // Number of traits to mutate when mutation occurs (1-5)
+
 // Animation system
 let animationMode = 'sequential';  // 'sequential' (default) or 'simultaneous'
 let ANIMATION_SPEED = 1.0;  // Speed multiplier (0.25 = slow, 4.0 = fast)
@@ -729,6 +734,45 @@ function updateInitialMeemops() {
 }
 
 /**
+ * Update mutations enabled setting
+ */
+function updateMutationsEnabled() {
+    let checkbox = document.getElementById('setting-mutations-enabled');
+    MUTATIONS_ENABLED = checkbox.checked;
+}
+
+/**
+ * Update mutation chance setting
+ */
+function updateMutationChance() {
+    let chanceInput = document.getElementById('setting-mutation-chance');
+    let newChance = parseInt(chanceInput.value);
+    
+    // Validate: must be between 0 and 100
+    if (newChance < 0) newChance = 0;
+    if (newChance > 100) newChance = 100;
+    chanceInput.value = newChance;
+    
+    // Convert percentage to decimal (0.0 to 1.0)
+    MUTATION_CHANCE = newChance / 100;
+}
+
+/**
+ * Update mutation count setting
+ */
+function updateMutationCount() {
+    let countInput = document.getElementById('setting-mutation-count');
+    let newCount = parseInt(countInput.value);
+    
+    // Validate: must be between 1 and 5
+    if (newCount < 1) newCount = 1;
+    if (newCount > 5) newCount = 5;
+    countInput.value = newCount;
+    
+    MUTATION_COUNT = newCount;
+}
+
+/**
  * Toggle settings panel visibility
  */
 function toggleSettings() {
@@ -970,6 +1014,25 @@ function updateDebugPanel(meemop) {
     html += '<div class="debug-section-title">Spectrum Traits (Editable)</div>';
     for (let [traitName, value] of Object.entries(meemop.traits)) {
         let label = getTraitLabel(traitName, value);
+        
+        // Calculate stay factor - show base stay factor even for initial mee-mops
+        let stayFactorHtml = '';
+        if (typeof BASE_STAY_FACTORS !== 'undefined') {
+            try {
+                let stayFactor;
+                if (typeof calculateStayFactor === 'function' && meemop.parentId !== null && meemop.parentId !== undefined) {
+                    // Calculate full stay factor including ancestry bonuses
+                    stayFactor = calculateStayFactor(traitName, value, meemop.parentId);
+                } else {
+                    // Show base stay factor for initial mee-mops (no parent)
+                    stayFactor = BASE_STAY_FACTORS[traitName] || 1;
+                }
+                stayFactorHtml = `<span class="debug-stay-factor" title="Stay Factor: Higher values make this trait less likely to mutate"> (SF: ${stayFactor})</span>`;
+            } catch (e) {
+                // Silently fail if stay factor calculation fails
+            }
+        }
+        
         html += `<div class="debug-item debug-editable">`;
         html += `<span class="debug-label">${traitName.charAt(0).toUpperCase() + traitName.slice(1)}:</span>`;
         html += `<select class="debug-trait-select" data-trait="${traitName}" onchange="updateTrait('${traitName}', this.value)">`;
@@ -977,6 +1040,7 @@ function updateDebugPanel(meemop) {
         html += `<option value="0" ${value === 0 ? 'selected' : ''}>0 (${getTraitLabel(traitName, 0)})</option>`;
         html += `<option value="1" ${value === 1 ? 'selected' : ''}>+1 (${getTraitLabel(traitName, 1)})</option>`;
         html += `</select>`;
+        html += stayFactorHtml;
         html += `</div>`;
     }
     html += '</div>';
@@ -987,9 +1051,28 @@ function updateDebugPanel(meemop) {
     html += '<div class="debug-binary-traits">';
     for (let [traitName, value] of Object.entries(meemop.binaryTraits)) {
         let displayName = traitName.charAt(0).toUpperCase() + traitName.slice(1).replace(/([A-Z])/g, ' $1').trim();
+        
+        // Calculate stay factor - show base stay factor even for initial mee-mops
+        let stayFactorHtml = '';
+        if (typeof BASE_STAY_FACTORS !== 'undefined') {
+            try {
+                let stayFactor;
+                if (typeof calculateStayFactor === 'function' && meemop.parentId !== null && meemop.parentId !== undefined) {
+                    // Calculate full stay factor including ancestry bonuses
+                    stayFactor = calculateStayFactor(traitName, value, meemop.parentId);
+                } else {
+                    // Show base stay factor for initial mee-mops (no parent)
+                    stayFactor = BASE_STAY_FACTORS[traitName] || 1;
+                }
+                stayFactorHtml = `<span class="debug-stay-factor" title="Stay Factor: Higher values make this trait less likely to mutate"> (SF: ${stayFactor})</span>`;
+            } catch (e) {
+                // Silently fail if stay factor calculation fails
+            }
+        }
+        
         html += `<label class="debug-checkbox-label">`;
         html += `<input type="checkbox" class="debug-trait-checkbox" data-trait="${traitName}" ${value ? 'checked' : ''} onchange="updateBinaryTrait('${traitName}', this.checked)">`;
-        html += `<span class="debug-checkbox-text">${displayName}</span>`;
+        html += `<span class="debug-checkbox-text">${displayName}${stayFactorHtml}</span>`;
         html += `</label>`;
     }
     html += '</div>';

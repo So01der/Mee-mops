@@ -223,6 +223,45 @@
                         <button onclick="randomizeSeed()" class="setting-apply-btn">Randomize</button>
                     </div>
                 </div>
+                
+                <!-- Genetics Section -->
+                <div class="setting-group" style="border-top: 2px solid rgba(255, 255, 255, 0.1); padding-top: 20px; margin-top: 30px;">
+                    <h3 style="color: var(--accent-tertiary); margin-bottom: 15px; font-size: 1.2rem;">Genetics</h3>
+                    <div class="setting-group">
+                        <label for="setting-mutations-enabled">
+                            <span class="setting-label">Enable Genetic Mutations</span>
+                            <span class="setting-description">Allow traits to randomly mutate during reproduction</span>
+                        </label>
+                        <div class="setting-input-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="setting-mutations-enabled" 
+                                       onchange="updateMutationsEnabled()">
+                                <span>Enable Mutations</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label for="setting-mutation-chance">
+                            <span class="setting-label">Mutation Chance</span>
+                            <span class="setting-description">Probability that an offspring will mutate (0-100%)</span>
+                        </label>
+                        <div class="setting-input-group">
+                            <input type="number" id="setting-mutation-chance" min="0" max="100" value="10" 
+                                   onchange="updateMutationChance()">
+                            <span>%</span>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label for="setting-mutation-count">
+                            <span class="setting-label">Traits to Mutate</span>
+                            <span class="setting-description">Number of traits that mutate when mutation occurs (1-5)</span>
+                        </label>
+                        <div class="setting-input-group">
+                            <input type="number" id="setting-mutation-count" min="1" max="5" value="1" 
+                                   onchange="updateMutationCount()">
+                        </div>
+                    </div>
+                </div>
             </div>
         </main>
         

@@ -10,6 +10,38 @@ let nextMeemopId = 1;
 const FOOD_NEEDED = 1;           // Food needed to survive a cycle
 const FOOD_TO_REPRODUCE = 2;     // Food needed to reproduce
 
+// Base stay factors for genetic mutations (higher = less likely to mutate)
+// Diet has a stay factor of 5, all others have 1
+const BASE_STAY_FACTORS = {
+    // Spectrum traits
+    diet: 5,
+    speed: 1,
+    greed: 1,
+    sense: 1,
+    strength: 1,
+    fertility: 1,
+    immunity: 1,
+    // Binary traits
+    cannibalism: 1,
+    robber: 1,
+    timid: 1,
+    poisonous: 1,
+    venomous: 1,
+    nomadic: 1,
+    territorial: 1,
+    parasitic: 1,
+    scavenger: 1,
+    friendly: 1,
+    homeBound: 1,
+    smart: 1,
+    thickSkin: 1,
+    mutable: 1,
+    immutable: 1,
+    unstable: 1,
+    judo: 1,
+    antiVirus: 1
+};
+
 // Behavior state constants
 const STATE_ASLEEP = 'ASLEEP';
 const STATE_STOCKPILE = 'STOCKPILE';
@@ -2054,6 +2086,16 @@ class Meemop {
                         parentId: this.id     // Track parent for genealogy
                         // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
                     };
+                    
+                    // Apply mutations if enabled
+                    if (typeof MUTATIONS_ENABLED !== 'undefined' && MUTATIONS_ENABLED) {
+                        if (typeof MUTATION_CHANCE !== 'undefined' && typeof MUTATION_COUNT !== 'undefined') {
+                            if (randomChance(MUTATION_CHANCE)) {
+                                inheritedTraits = applyMutations(inheritedTraits, this.id, MUTATION_COUNT);
+                            }
+                        }
+                    }
+                    
                     let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                     offspring.push(child);
                 }
@@ -2087,6 +2129,16 @@ class Meemop {
                             parentId: this.id     // Track parent for genealogy
                             // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
                         };
+                        
+                        // Apply mutations if enabled
+                        if (typeof MUTATIONS_ENABLED !== 'undefined' && MUTATIONS_ENABLED) {
+                            if (typeof MUTATION_CHANCE !== 'undefined' && typeof MUTATION_COUNT !== 'undefined') {
+                                if (randomChance(MUTATION_CHANCE)) {
+                                    inheritedTraits = applyMutations(inheritedTraits, this.id, MUTATION_COUNT);
+                                }
+                            }
+                        }
+                        
                         let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
                         offspring.push(child);
                     }
@@ -2673,6 +2725,217 @@ class Meemop {
             ellipse(x, y, dotSize, dotSize);
         }
     }
+}
+
+/**
+ * Get ancestor chain for a mee-mop (parent, grandparent, etc.)
+ * Returns array of ancestor snapshots from genealogyHistory, ordered from parent to oldest ancestor
+ * @param {number} meemopId - ID of the mee-mop to trace ancestry for
+ * @returns {Array} Array of ancestor trait snapshots, ordered [parent, grandparent, ...]
+ */
+function getAncestorChain(meemopId) {
+    let ancestors = [];
+    
+    // Check if genealogyHistory is available (from genealogy.js)
+    if (typeof genealogyHistory === 'undefined' || !genealogyHistory || genealogyHistory.length === 0) {
+        return ancestors; // No genealogy data available
+    }
+    
+    // Find the mee-mop in the most recent snapshot
+    let currentId = meemopId;
+    let foundInCurrentCycle = false;
+    
+    // Search backwards through genealogy history
+    for (let cycleIdx = genealogyHistory.length - 1; cycleIdx >= 0; cycleIdx--) {
+        let snapshot = genealogyHistory[cycleIdx];
+        let meemop = snapshot.meemops.find(m => m.id === currentId);
+        
+        if (meemop && meemop.parentId !== null) {
+            // Find parent in previous cycles
+            let parentId = meemop.parentId;
+            
+            // Search backwards to find when parent was born/alive
+            for (let prevCycleIdx = cycleIdx - 1; prevCycleIdx >= 0; prevCycleIdx--) {
+                let prevSnapshot = genealogyHistory[prevCycleIdx];
+                let parent = prevSnapshot.meemops.find(m => m.id === parentId);
+                
+                if (parent) {
+                    ancestors.push(parent);
+                    currentId = parentId;
+                    foundInCurrentCycle = true;
+                    break; // Found parent, continue searching for grandparent
+                }
+            }
+            
+            // If we didn't find parent in previous cycles, stop searching
+            if (!foundInCurrentCycle) {
+                break;
+            }
+            foundInCurrentCycle = false;
+        } else {
+            // No parent found, stop searching
+            break;
+        }
+    }
+    
+    return ancestors;
+}
+
+/**
+ * Check if an ancestor has a specific trait value
+ * @param {Object} ancestor - Ancestor snapshot from genealogyHistory
+ * @param {string} traitName - Name of the trait to check
+ * @param {*} traitValue - Value to check for (must match exactly)
+ * @returns {boolean} True if ancestor has the same trait value
+ */
+function ancestorHasTrait(ancestor, traitName, traitValue) {
+    if (!ancestor) return false;
+    
+    // Check if it's a spectrum trait
+    if (ancestor.traits && ancestor.traits.hasOwnProperty(traitName)) {
+        return ancestor.traits[traitName] === traitValue;
+    }
+    
+    // Check if it's a binary trait
+    if (ancestor.binaryTraits && ancestor.binaryTraits.hasOwnProperty(traitName)) {
+        return ancestor.binaryTraits[traitName] === traitValue;
+    }
+    
+    return false;
+}
+
+/**
+ * Calculate stay factor for a trait based on ancestral lineage
+ * @param {string} traitName - Name of the trait
+ * @param {*} traitValue - Current value of the trait
+ * @param {number} parentId - ID of the parent mee-mop
+ * @returns {number} Stay factor (higher = less likely to mutate)
+ */
+function calculateStayFactor(traitName, traitValue, parentId) {
+    // Start with base stay factor
+    let factor = BASE_STAY_FACTORS[traitName] || 1;
+    
+    // Get ancestor chain
+    let ancestors = getAncestorChain(parentId);
+    
+    // Add bonuses based on ancestors having the same trait value
+    ancestors.forEach((ancestor, depth) => {
+        if (ancestorHasTrait(ancestor, traitName, traitValue)) {
+            if (depth === 0) {
+                // Parent: +2
+                factor += 2;
+            } else {
+                // Grandparent and beyond: +1 each
+                factor += 1;
+            }
+        }
+    });
+    
+    return factor;
+}
+
+/**
+ * Apply mutations to inherited traits
+ * @param {Object} inheritedTraits - Traits object to mutate
+ * @param {number} parentId - ID of the parent mee-mop
+ * @param {number} mutationCount - Number of traits to mutate
+ * @returns {Object} Mutated traits object
+ */
+function applyMutations(inheritedTraits, parentId, mutationCount) {
+    // Create a copy to avoid mutating the original
+    let mutatedTraits = {
+        ...inheritedTraits
+    };
+    
+    // Build list of all traits with their current values and stay factors
+    let traitList = [];
+    
+    // Spectrum traits
+    const spectrumTraitNames = ['diet', 'speed', 'greed', 'sense', 'strength', 'fertility', 'immunity'];
+    for (let traitName of spectrumTraitNames) {
+        if (mutatedTraits.hasOwnProperty(traitName)) {
+            let traitValue = mutatedTraits[traitName];
+            let stayFactor = calculateStayFactor(traitName, traitValue, parentId);
+            traitList.push({
+                name: traitName,
+                value: traitValue,
+                stayFactor: stayFactor,
+                type: 'spectrum'
+            });
+        }
+    }
+    
+    // Binary traits
+    const binaryTraitNames = ['cannibalism', 'robber', 'timid', 'poisonous', 'venomous', 'nomadic', 
+                               'territorial', 'parasitic', 'scavenger', 'friendly', 'homeBound', 'smart',
+                               'thickSkin', 'mutable', 'immutable', 'unstable', 'judo', 'antiVirus'];
+    for (let traitName of binaryTraitNames) {
+        if (mutatedTraits.hasOwnProperty(traitName)) {
+            let traitValue = mutatedTraits[traitName];
+            let stayFactor = calculateStayFactor(traitName, traitValue, parentId);
+            traitList.push({
+                name: traitName,
+                value: traitValue,
+                stayFactor: stayFactor,
+                type: 'binary'
+            });
+        }
+    }
+    
+    // Calculate inverse weights (lower stay factor = higher weight = more likely to mutate)
+    let weights = traitList.map(t => 1 / t.stayFactor);
+    let totalWeight = weights.reduce((sum, w) => sum + w, 0);
+    
+    // Select traits to mutate using weighted random selection
+    let traitsToMutate = [];
+    let availableTraits = [...traitList];
+    let availableWeights = [...weights];
+    
+    for (let i = 0; i < mutationCount && availableTraits.length > 0; i++) {
+        // Generate random value between 0 and totalWeight
+        let randomValue = randomFloat(0, totalWeight);
+        
+        // Find which trait this corresponds to
+        let cumulativeWeight = 0;
+        let selectedIndex = 0;
+        
+        for (let j = 0; j < availableWeights.length; j++) {
+            cumulativeWeight += availableWeights[j];
+            if (randomValue <= cumulativeWeight) {
+                selectedIndex = j;
+                break;
+            }
+        }
+        
+        // Add selected trait to mutation list
+        let selectedTrait = availableTraits[selectedIndex];
+        traitsToMutate.push(selectedTrait);
+        
+        // Remove from available pool
+        totalWeight -= availableWeights[selectedIndex];
+        availableTraits.splice(selectedIndex, 1);
+        availableWeights.splice(selectedIndex, 1);
+    }
+    
+    // Mutate selected traits
+    for (let trait of traitsToMutate) {
+        if (trait.type === 'spectrum') {
+            // Spectrum traits: randomly select from -1, 0, +1
+            let possibleValues = [-1, 0, 1];
+            // Remove current value from possibilities
+            possibleValues = possibleValues.filter(v => v !== trait.value);
+            // If all values were the same (shouldn't happen), just pick random
+            if (possibleValues.length === 0) {
+                possibleValues = [-1, 0, 1];
+            }
+            mutatedTraits[trait.name] = possibleValues[randomInt(0, possibleValues.length - 1)];
+        } else {
+            // Binary traits: toggle to opposite value
+            mutatedTraits[trait.name] = !trait.value;
+        }
+    }
+    
+    return mutatedTraits;
 }
 
 /**

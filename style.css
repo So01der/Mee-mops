@@ -625,6 +625,16 @@ footer {
     color: var(--accent-tertiary);
 }
 
+/* Stay Factor display */
+.debug-stay-factor {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    margin-left: 4px;
+    opacity: 0.7;
+    font-weight: normal;
+}
+
 /* State Priorities Dropdown */
 .debug-priorities-section {
     margin: 8px 0;
