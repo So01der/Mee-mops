@@ -19,8 +19,8 @@ let FOOD_RANDOM_RANGE = 5;  // Random variation added to food spawn
 let INITIAL_MEEMOPS = 6;  // Number of mee-mops at simulation start (only reproduction adds more)
 
 // Genetic mutation settings
-let MUTATIONS_ENABLED = false;  // Enable/disable mutations
-let MUTATION_CHANCE = 0.1;      // Probability of mutation (0.0 to 1.0, default 10%)
+let MUTATIONS_ENABLED = true;   // Enable/disable mutations (default: enabled)
+let MUTATION_CHANCE = 0.15;      // Probability of mutation (0.0 to 1.0, default 15%)
 let MUTATION_COUNT = 1;         // Number of traits to mutate when mutation occurs (1-5)
 
 // Animation system
