@@ -1130,6 +1130,11 @@ function updateTrait(traitName, value) {
     // This is critical for strict equality checks (===) in draw()
     selectedMeemop.traits[traitName] = numValue;
     
+    // Enforce rule: Herbivores (diet: -1) cannot be cannibalistic
+    if (traitName === 'diet' && numValue === -1 && selectedMeemop.binaryTraits.cannibalism) {
+        selectedMeemop.binaryTraits.cannibalism = false;
+    }
+    
     // Visual appearance updates automatically since draw() reads traits directly each frame
     // All visual aspects read traits directly:
     // - Diet: getDietColor() reads this.traits.diet
@@ -1146,6 +1151,13 @@ function updateTrait(traitName, value) {
  */
 function updateBinaryTrait(traitName, value) {
     if (!selectedMeemop) return;
+    
+    // Enforce rule: Herbivores (diet: -1) cannot be cannibalistic
+    if (traitName === 'cannibalism' && Boolean(value) === true && selectedMeemop.traits.diet === -1) {
+        // Prevent setting cannibalism to true for herbivores
+        console.warn('Herbivores cannot be cannibalistic. Diet must be Omnivore (0) or Carnivore (+1).');
+        return;
+    }
     
     // Update the binary trait - ensure it's a boolean
     selectedMeemop.binaryTraits[traitName] = Boolean(value);

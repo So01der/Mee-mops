@@ -624,4 +624,63 @@ function findNearestAvailableBurrow(fromX, fromY) {
     return nearest;
 }
 
+/**
+ * Find the nearest burrow to a given position (even if occupied)
+ * Favor left (lower x), then up (lower y) in case of ties
+ * Returns {x, y} or null if no burrow available
+ */
+function findNearestBurrow(fromX, fromY) {
+    let nearest = null;
+    let nearestDist = Infinity;
+    
+    for (let burrow of burrows) {
+        // Manhattan distance
+        let dist = abs(burrow.x - fromX) + abs(burrow.y - fromY);
+        
+        if (dist < nearestDist) {
+            nearestDist = dist;
+            nearest = burrow;
+        } else if (dist === nearestDist && nearest) {
+            // Tie-breaker: favor left (lower x)
+            if (burrow.x < nearest.x) {
+                nearest = burrow;
+            } else if (burrow.x === nearest.x && burrow.y < nearest.y) {
+                // If same x, favor up (lower y)
+                nearest = burrow;
+            }
+        }
+    }
+    
+    return nearest;
+}
+
+/**
+ * Find adjacent burrows to a given position (cardinally adjacent)
+ * Returns array of {x, y} burrow positions
+ */
+function findAdjacentBurrows(fromX, fromY) {
+    let adjacent = [];
+    let directions = [
+        { dx: 0, dy: -1 }, // North
+        { dx: 1, dy: 0 },  // East
+        { dx: 0, dy: 1 },  // South
+        { dx: -1, dy: 0 }   // West
+    ];
+    
+    for (let dir of directions) {
+        let x = fromX + dir.dx;
+        let y = fromY + dir.dy;
+        
+        // Check if this position is a burrow
+        if (isValidPosition(x, y) && (getTile(x, y) === TILE_BURROW || getTile(x, y) === TILE_BLOCKED_BURROW)) {
+            // Only include regular burrows (not blocked burrows)
+            if (getTile(x, y) === TILE_BURROW) {
+                adjacent.push({ x: x, y: y });
+            }
+        }
+    }
+    
+    return adjacent;
+}
+
 

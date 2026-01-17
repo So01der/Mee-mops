@@ -42,6 +42,11 @@ const BASE_STAY_FACTORS = {
     antiVirus: 1
 };
 
+// List of implemented traits that can mutate
+// Only traits that are actually used in game logic should be included here
+const IMPLEMENTED_SPECTRUM_TRAITS = ['diet', 'speed', 'greed', 'sense', 'strength', 'fertility', 'immunity'];
+const IMPLEMENTED_BINARY_TRAITS = ['cannibalism', 'robber', 'timid', 'poisonous', 'judo', 'territorial', 'nomadic', 'homeBound', 'scavenger', 'smart'];
+
 // Behavior state constants
 const STATE_ASLEEP = 'ASLEEP';
 const STATE_STOCKPILE = 'STOCKPILE';
@@ -149,6 +154,11 @@ class Meemop {
             judo: traits.judo || false,
             antiVirus: traits.antiVirus || false
         };
+        
+        // Enforce rule: Herbivores (diet: -1) cannot be cannibalistic
+        if (this.traits.diet === -1 && this.binaryTraits.cannibalism) {
+            this.binaryTraits.cannibalism = false;
+        }
         
         // Nomadic trait: track visited burrows
         this.visitedBurrows = traits.visitedBurrows || [];
@@ -2066,22 +2076,60 @@ class Meemop {
             numOffspring += 1;  // Add one more offspring
         }
         
+        // Helper function to find spawn location for child
+        let findChildSpawnLocation = (parentX, parentY) => {
+            // First, check for adjacent burrows (even if occupied)
+            let adjacentBurrows = findAdjacentBurrows(parentX, parentY);
+            if (adjacentBurrows.length > 0) {
+                // Use the first adjacent burrow (even if occupied)
+                let burrow = adjacentBurrows[0];
+                return { x: burrow.x, y: burrow.y, isBurrow: true };
+            }
+            
+            // No adjacent burrows, find adjacent empty tile outside burrow
+            let directions = [
+                { dx: 0, dy: -1 }, // North
+                { dx: 1, dy: 0 },  // East
+                { dx: 0, dy: 1 },  // South
+                { dx: -1, dy: 0 }   // West
+            ];
+            
+            // Try each direction to find an empty, walkable tile
+            for (let dir of directions) {
+                let x = parentX + dir.dx;
+                let y = parentY + dir.dy;
+                
+                if (isValidPosition(x, y) && isWalkable(x, y) && !isOccupied(x, y) && getTile(x, y) === TILE_EMPTY) {
+                    return { x: x, y: y, isBurrow: false };
+                }
+            }
+            
+            // If no adjacent empty tile found, try to find nearest available burrow
+            let spawnBurrow = findNearestAvailableBurrow(parentX, parentY);
+            if (spawnBurrow) {
+                return { x: spawnBurrow.x, y: spawnBurrow.y, isBurrow: true };
+            }
+            
+            // Last resort: return null (shouldn't happen in normal gameplay)
+            return null;
+        };
+        
         // If reproducing with only 1 food, they use that food for reproduction
         // Otherwise, they need FOOD_NEEDED for survival
         if (this.food === 1 && shouldReproduce) {
             // Special case: 1 food used for reproduction, survival is waived
             // Create offspring
             for (let i = 0; i < numOffspring; i++) {
-                let spawnBurrow = findNearestAvailableBurrow(this.homeX, this.homeY);
-                if (spawnBurrow) {
+                let spawnLocation = findChildSpawnLocation(this.homeX, this.homeY);
+                if (spawnLocation) {
                     // Inherit traits from parent (both spectrum and binary) and tint
                     let inheritedTraits = {
                         ...this.traits,        // Spectrum traits
                         ...this.binaryTraits,  // Binary traits
                         tint: this.tint,       // Inherit parent's tint
                         visitedBurrows: [],    // Reset visited burrows for Nomadic
-                        originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
-                        originalHomeY: spawnBurrow.y,
+                        originalHomeX: spawnLocation.isBurrow ? spawnLocation.x : this.homeX,  // Set original home for Home Bound
+                        originalHomeY: spawnLocation.isBurrow ? spawnLocation.y : this.homeY,
                         hasEatenMeat: false,   // Reset meat eating status
                         parentId: this.id     // Track parent for genealogy
                         // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
@@ -2096,7 +2144,11 @@ class Meemop {
                         }
                     }
                     
-                    let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
+                    // If spawning outside burrow, use parent's home as the child's home
+                    let childHomeX = spawnLocation.isBurrow ? spawnLocation.x : this.homeX;
+                    let childHomeY = spawnLocation.isBurrow ? spawnLocation.y : this.homeY;
+                    
+                    let child = new Meemop(spawnLocation.x, spawnLocation.y, childHomeX, childHomeY, inheritedTraits);
                     offspring.push(child);
                 }
             }
@@ -2115,16 +2167,16 @@ class Meemop {
             if (shouldReproduce) {
                 // Create offspring
                 for (let i = 0; i < numOffspring; i++) {
-                    let spawnBurrow = findNearestAvailableBurrow(this.homeX, this.homeY);
-                    if (spawnBurrow) {
+                    let spawnLocation = findChildSpawnLocation(this.homeX, this.homeY);
+                    if (spawnLocation) {
                         // Inherit traits and tint from parent
                         let inheritedTraits = {
                             ...this.traits,        // Spectrum traits
                             ...this.binaryTraits,  // Binary traits
                             tint: this.tint,       // Inherit parent's tint
                             visitedBurrows: [],    // Reset visited burrows for Nomadic
-                            originalHomeX: spawnBurrow.x,  // Set original home for Home Bound
-                            originalHomeY: spawnBurrow.y,
+                            originalHomeX: spawnLocation.isBurrow ? spawnLocation.x : this.homeX,  // Set original home for Home Bound
+                            originalHomeY: spawnLocation.isBurrow ? spawnLocation.y : this.homeY,
                             hasEatenMeat: false,   // Reset meat eating status
                             parentId: this.id     // Track parent for genealogy
                             // HP will be initialized to maxHp in constructor (3 for cannibals, 2 for others)
@@ -2139,7 +2191,11 @@ class Meemop {
                             }
                         }
                         
-                        let child = new Meemop(spawnBurrow.x, spawnBurrow.y, spawnBurrow.x, spawnBurrow.y, inheritedTraits);
+                        // If spawning outside burrow, use parent's home as the child's home
+                        let childHomeX = spawnLocation.isBurrow ? spawnLocation.x : this.homeX;
+                        let childHomeY = spawnLocation.isBurrow ? spawnLocation.y : this.homeY;
+                        
+                        let child = new Meemop(spawnLocation.x, spawnLocation.y, childHomeX, childHomeY, inheritedTraits);
                         offspring.push(child);
                     }
                 }
@@ -2848,11 +2904,11 @@ function applyMutations(inheritedTraits, parentId, mutationCount) {
     };
     
     // Build list of all traits with their current values and stay factors
+    // Only include implemented traits
     let traitList = [];
     
-    // Spectrum traits
-    const spectrumTraitNames = ['diet', 'speed', 'greed', 'sense', 'strength', 'fertility', 'immunity'];
-    for (let traitName of spectrumTraitNames) {
+    // Spectrum traits - only include implemented ones
+    for (let traitName of IMPLEMENTED_SPECTRUM_TRAITS) {
         if (mutatedTraits.hasOwnProperty(traitName)) {
             let traitValue = mutatedTraits[traitName];
             let stayFactor = calculateStayFactor(traitName, traitValue, parentId);
@@ -2865,11 +2921,8 @@ function applyMutations(inheritedTraits, parentId, mutationCount) {
         }
     }
     
-    // Binary traits
-    const binaryTraitNames = ['cannibalism', 'robber', 'timid', 'poisonous', 'venomous', 'nomadic', 
-                               'territorial', 'parasitic', 'scavenger', 'friendly', 'homeBound', 'smart',
-                               'thickSkin', 'mutable', 'immutable', 'unstable', 'judo', 'antiVirus'];
-    for (let traitName of binaryTraitNames) {
+    // Binary traits - only include implemented ones
+    for (let traitName of IMPLEMENTED_BINARY_TRAITS) {
         if (mutatedTraits.hasOwnProperty(traitName)) {
             let traitValue = mutatedTraits[traitName];
             let stayFactor = calculateStayFactor(traitName, traitValue, parentId);
@@ -2920,19 +2973,35 @@ function applyMutations(inheritedTraits, parentId, mutationCount) {
     // Mutate selected traits
     for (let trait of traitsToMutate) {
         if (trait.type === 'spectrum') {
-            // Spectrum traits: randomly select from -1, 0, +1
-            let possibleValues = [-1, 0, 1];
-            // Remove current value from possibilities
-            possibleValues = possibleValues.filter(v => v !== trait.value);
-            // If all values were the same (shouldn't happen), just pick random
-            if (possibleValues.length === 0) {
-                possibleValues = [-1, 0, 1];
+            // Spectrum traits: can only change by 1 step per mutation
+            // -1 can only mutate to 0
+            // 0 can mutate to either -1 or +1
+            // +1 can only mutate to 0
+            let possibleValues = [];
+            if (trait.value === -1) {
+                // Can only go to 0
+                possibleValues = [0];
+            } else if (trait.value === 0) {
+                // Can go to either -1 or +1
+                possibleValues = [-1, 1];
+            } else if (trait.value === 1) {
+                // Can only go to 0
+                possibleValues = [0];
+            } else {
+                // Fallback (shouldn't happen, but handle edge cases)
+                possibleValues = [-1, 0, 1].filter(v => v !== trait.value);
             }
             mutatedTraits[trait.name] = possibleValues[randomInt(0, possibleValues.length - 1)];
         } else {
             // Binary traits: toggle to opposite value
             mutatedTraits[trait.name] = !trait.value;
         }
+    }
+    
+    // Enforce rule: Herbivores (diet: -1) cannot be cannibalistic
+    // Check if diet mutated to -1 while cannibalism is true, or cannibalism mutated to true while diet is -1
+    if (mutatedTraits.diet === -1 && mutatedTraits.cannibalism === true) {
+        mutatedTraits.cannibalism = false;
     }
     
     return mutatedTraits;

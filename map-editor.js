@@ -74,7 +74,7 @@ function setEditorMode(mode) {
  * Update editor mode button active states
  */
 function updateEditorModeButtons() {
-    const modes = ['select', 'meemop', 'food', 'meat', 'rock', 'erase'];
+    const modes = ['select', 'meemop', 'food', 'meat', 'rock', 'burrow', 'erase'];
     for (let mode of modes) {
         let btn = document.getElementById(`btn-editor-mode-${mode}`);
         if (btn) {
@@ -184,8 +184,19 @@ function handleEditorClick(canvasMouseX, canvasMouseY) {
             }
             break;
             
+        case 'burrow':
+            // Place burrow at empty tile (not on rocks)
+            if (getTile(x, y) === TILE_EMPTY) {
+                setBurrow(x, y);
+            } else if (getTile(x, y) === TILE_BURROW) {
+                // Remove burrow if clicking on existing burrow
+                grid[x][y] = TILE_EMPTY;
+                burrows = burrows.filter(b => !(b.x === x && b.y === y));
+            }
+            break;
+            
         case 'erase':
-            // Remove food/meat/meemop/rock from tile
+            // Remove food/meat/meemop/rock/burrow from tile
             // Check for mee-mop first
             let meemopToRemove = findMeemopAt(x, y);
             if (meemopToRemove) {
@@ -207,6 +218,10 @@ function handleEditorClick(canvasMouseX, canvasMouseY) {
                 } else if (currentTile === TILE_ROCK) {
                     // Remove rock
                     grid[x][y] = TILE_EMPTY;
+                } else if (currentTile === TILE_BURROW) {
+                    // Remove burrow
+                    grid[x][y] = TILE_EMPTY;
+                    burrows = burrows.filter(b => !(b.x === x && b.y === y));
                 }
             }
             break;
@@ -523,6 +538,9 @@ function drawEditorFeedback() {
             break;
         case 'rock':
             highlightColor = color(50, 50, 50, 150);   // Dark gray (rock color)
+            break;
+        case 'burrow':
+            highlightColor = color(139, 90, 43, 100);   // Brown (burrow color)
             break;
         case 'erase':
             highlightColor = color(255, 100, 100, 100); // Red
